@@ -1,0 +1,44 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  background: #f4f6f5;
+  color: #19231d;
+  font-family: "Aptos", "Segoe UI", sans-serif;
+}
+
+.dashboard-page { min-height: 100vh; }
+.topbar { height: 68px; display: flex; align-items: center; justify-content: space-between; padding: 0 40px; background: #fff; border-bottom: 1px solid #e2e7e4; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; }
+.brand-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 7px; background: #1f6f4a; color: #fff; }
+.logout-link { color: #4c5a53; font-weight: 700; text-decoration: none; }
+.dashboard-content { width: min(1180px, calc(100% - 48px)); margin: 0 auto; padding: 36px 0; }
+.page-heading { display: flex; align-items: end; justify-content: space-between; margin-bottom: 24px; }
+.eyebrow { margin: 0 0 4px; color: #1f6f4a; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
+h1 { margin: 0; font-size: 2rem; }
+.primary-button { min-height: 44px; border: 0; border-radius: 6px; background: #1f6f4a; color: #fff; font-weight: 750; }
+.stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+.stats-grid article { display: grid; min-height: 132px; padding: 20px; background: #fff; border: 1px solid #e2e7e4; border-radius: 8px; }
+.stats-grid p { margin: 0; color: #68726c; font-size: 0.875rem; }
+.stats-grid strong { font-size: 2rem; }
+.stats-grid span { align-self: end; color: #68726c; font-size: 0.78rem; }
+.complaints-panel { background: #fff; border: 1px solid #e2e7e4; border-radius: 8px; overflow: hidden; }
+.panel-heading { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; border-bottom: 1px solid #e8ece9; }
+.panel-heading h2 { margin: 0; font-size: 1.05rem; }
+.view-button { border: 0; background: transparent; color: #1f6f4a; font-weight: 750; }
+.table th { color: #68726c; font-size: 0.75rem; text-transform: uppercase; }
+.table td { color: #4c5751; font-size: 0.875rem; }
+.complaint-title { color: #19231d !important; font-weight: 700; }
+.status { display: inline-block; padding: 5px 9px; border-radius: 999px; background: #fff3d6; color: #835c10; font-size: 0.75rem; font-weight: 750; }
+.status.resolved { background: #dff1e8; color: #1f6f4a; }
+
+@media (max-width: 800px) {
+  .topbar { padding: 0 20px; }
+  .dashboard-content { width: min(100% - 32px, 1180px); }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 480px) {
+  .page-heading { align-items: start; gap: 16px; }
+  .stats-grid { grid-template-columns: 1fr; }
+  .primary-button { white-space: nowrap; }
+}

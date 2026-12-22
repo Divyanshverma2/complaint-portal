@@ -1,0 +1,46 @@
+<main class="dashboard-page">
+  <header class="topbar">
+    <div class="brand"><span class="brand-icon">C</span><span>Complaint Portal</span></div>
+    <a routerLink="/login" class="logout-link">Sign out</a>
+  </header>
+
+  <div class="dashboard-content">
+    <section class="page-heading">
+      <div>
+        <p class="eyebrow">{{ role }} dashboard</p>
+        <h1>{{ content.title }}</h1>
+      </div>
+      <button type="button" class="btn primary-button">{{ content.action }}</button>
+    </section>
+
+    <section class="stats-grid" aria-label="Complaint summary">
+      @for (stat of content.stats; track stat.label) {
+        <article><p>{{ stat.label }}</p><strong>{{ stat.value }}</strong><span>{{ stat.detail }}</span></article>
+      }
+    </section>
+
+    <section class="complaints-panel">
+      <div class="panel-heading">
+        <h2>Recent complaints</h2>
+        <button type="button" class="view-button">View all</button>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead><tr><th>ID</th><th>Complaint</th><th>Category</th><th>Status</th><th>Date</th></tr></thead>
+          <tbody>
+            @for (complaint of complaints; track complaint.id) {
+              <tr>
+                <td>{{ complaint.id }}</td>
+                <td class="complaint-title">{{ complaint.title }}</td>
+                <td>{{ complaint.category }}</td>
+                <td><span class="status" [class.resolved]="complaint.status === 'Resolved'">{{ complaint.status }}</span></td>
+                <td>{{ complaint.date }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
