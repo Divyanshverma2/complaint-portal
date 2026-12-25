@@ -41,7 +41,7 @@ export class AccountsComponent implements OnInit {
     username: ['', Validators.required],
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(6)]],
-    role: ['GramPradhan', Validators.required]
+    role: ['role', Validators.required]
   });
 
   ngOnInit(): void {
@@ -135,7 +135,7 @@ export class AccountsComponent implements OnInit {
       username: '',
       email: '',
       password: '',
-      role: 'GramPradhan'
+      role: ''
     });
   }
 

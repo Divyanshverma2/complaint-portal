@@ -13,44 +13,104 @@
         <p class="eyebrow">{{ role }} dashboard</p>
         <h1>{{ content.title }}</h1>
       </div>
-      <button type="button" class="btn primary-button" (click)="handlePrimaryAction()">{{ content.action }}</button>
+      <button type="button" class="btn primary-button" (click)="handlePrimaryAction()">Add complaint</button>
     </section>
 
+    @if (successMessage) { <div class="alert success-alert">{{ successMessage }}</div> }
+    @if (errorMessage) { <div class="alert error-alert">{{ errorMessage }}</div> }
+
     <section class="stats-grid" aria-label="Complaint summary">
-      @for (stat of content.stats; track stat.label) {
+      @for (stat of stats; track stat.label) {
         <article><p>{{ stat.label }}</p><strong>{{ stat.value }}</strong><span>{{ stat.detail }}</span></article>
       }
     </section>
 
+    @if (showComplaintForm) {
+      <section class="complaint-form-panel">
+        <div class="panel-heading">
+          <h2>{{ editingId ? 'Edit complaint' : 'New complaint' }}</h2>
+          <button type="button" class="view-button" (click)="cancelForm()">Close</button>
+        </div>
+        <form class="complaint-form" (ngSubmit)="saveComplaint()">
+          <label>Subject<input [(ngModel)]="complaintForm.subject" name="subject" required></label>
+          <label>Description<textarea [(ngModel)]="complaintForm.description" name="description" required></textarea></label>
+          <label>Complainant name<input [(ngModel)]="complaintForm.complainantName" name="complainantName" required></label>
+          <label>Phone<input [(ngModel)]="complaintForm.complainantPhone" name="complainantPhone" required></label>
+          <label>Email<input type="email" [(ngModel)]="complaintForm.complainantEmail" name="complainantEmail"></label>
+          <label>District<input [(ngModel)]="complaintForm.district" name="district" required></label>
+          <label>Tehsil / Block<input [(ngModel)]="complaintForm.tehsilOrBlock" name="tehsilOrBlock"></label>
+          <label>Address<input [(ngModel)]="complaintForm.locationAddress" name="locationAddress"></label>
+          <label>Category
+            <select [(ngModel)]="complaintForm.categoryId" name="categoryId">
+              <option [ngValue]="null">Auto classify</option>
+              @for (category of categories; track category.id) {
+                <option [ngValue]="category.id">{{ category.name }}</option>
+              }
+            </select>
+          </label>
+          <label>Priority
+            <select [(ngModel)]="complaintForm.priority" name="priority">
+              <option value="LOW">Low</option>
+              <option value="MEDIUM">Medium</option>
+              <option value="HIGH">High</option>
+              <option value="CRITICAL">Critical</option>
+            </select>
+          </label>
+          <div class="form-actions">
+            <button type="button" class="secondary-button" (click)="cancelForm()">Cancel</button>
+            <button type="submit" class="primary-button">{{ editingId ? 'Update complaint' : 'Save complaint' }}</button>
+          </div>
+        </form>
+      </section>
+    }
+
     <section class="complaints-panel">
       <div class="panel-heading">
         <h2>{{ activeAction }}</h2>
-        <button
-          type="button"
-          class="view-button"
-          (click)="viewAllComplaints()"
-          [attr.aria-expanded]="showAllComplaints"
-        >
-          {{ showAllComplaints ? 'View ' : 'View all' }}
+        <button type="button" class="view-button" (click)="viewAllComplaints()" [attr.aria-expanded]="showAllComplaints">
+          {{ showAllComplaints ? 'View recent' : 'View all' }}
         </button>
       </div>
 
-      <div class="table-responsive">
-        <table class="table align-middle mb-0">
-          <thead><tr><th>ID</th><th>Complaint</th><th>Category</th><th>Status</th><th>Date</th></tr></thead>
-          <tbody>
-            @for (complaint of visibleComplaints; track complaint.id) {
-              <tr>
-                <td>{{ complaint.id }}</td>
-                <td class="complaint-title">{{ complaint.title }}</td>
-                <td>{{ complaint.category }}</td>
-                <td><span class="status" [class.resolved]="complaint.status === 'Resolved'">{{ complaint.status }}</span></td>
-                <td>{{ complaint.date }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+      @if (isLoading) {
+        <div class="table-message">Loading complaints...</div>
+      } @else {
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr><th>ID</th><th>Complaint</th><th>Category</th><th>Status</th><th>Date</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+              @for (complaint of visibleComplaints; track complaint.id) {
+                <tr>
+                  <td>{{ complaint.trackingId || ('CMP-' + complaint.id) }}</td>
+                  <td class="complaint-title">{{ complaint.subject }}</td>
+                  <td>{{ complaint.categoryName || 'Not categorized' }}</td>
+                  <td>
+                    <select
+                      class="status-select"
+                      [ngModel]="complaint.status"
+                      (ngModelChange)="updateStatus(complaint, $event)"
+                      [attr.aria-label]="'Status for ' + complaint.trackingId"
+                    >
+                      @for (status of statusOptions; track status) {
+                        <option [value]="status">{{ displayStatus(status) }}</option>
+                      }
+                    </select>
+                  </td>
+                  <td>{{ displayDate(complaint.createdAt) }}</td>
+                  <td class="actions">
+                    <button type="button" class="edit-button" (click)="editComplaint(complaint)">Edit</button>
+                    <button type="button" class="delete-button" (click)="deleteComplaint(complaint)">Delete</button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6" class="table-message">No complaints found.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
     </section>
   </div>
 </main>

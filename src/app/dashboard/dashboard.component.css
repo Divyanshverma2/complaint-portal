@@ -31,11 +31,28 @@ h1 { margin: 0; font-size: 2rem; }
 .complaint-title { color: #19231d !important; font-weight: 700; }
 .status { display: inline-block; padding: 5px 9px; border-radius: 999px; background: #fff3d6; color: #835c10; font-size: 0.75rem; font-weight: 750; }
 .status.resolved { background: #dff1e8; color: #1f6f4a; }
+.alert { margin-bottom: 16px; padding: 10px 14px; border-radius: 6px; font-weight: 700; }
+.success-alert { background: #dff1e8; color: #1f6f4a; }
+.error-alert { background: #fde2e2; color: #9a2d2d; }
+.complaint-form-panel { margin-bottom: 20px; background: #fff; border: 1px solid #e2e7e4; border-radius: 8px; overflow: hidden; }
+.complaint-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 20px; }
+.complaint-form label { display: grid; gap: 6px; color: #68726c; font-size: 0.82rem; font-weight: 750; }
+.complaint-form input, .complaint-form textarea, .complaint-form select, .status-select { width: 100%; min-height: 40px; border: 1px solid #d7dfda; border-radius: 5px; background: #fff; color: #19231d; padding: 8px 10px; }
+.complaint-form textarea { min-height: 82px; resize: vertical; }
+.form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 10px; }
+.secondary-button { min-height: 44px; border: 1px solid #d7dfda; border-radius: 6px; background: #fff; color: #4c5a53; font-weight: 750; }
+.actions { white-space: nowrap; }
+.edit-button, .delete-button { border: 0; background: transparent; font-weight: 750; cursor: pointer; }
+.edit-button { color: #1f6f4a; }
+.delete-button { color: #b23b3b; }
+.status-select { min-height: 34px; width: 145px; font-size: 0.75rem; }
+.table-message { padding: 24px; text-align: center; color: #68726c; }
 
 @media (max-width: 800px) {
   .topbar { padding: 0 20px; }
   .dashboard-content { width: min(100% - 32px, 1180px); }
   .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .complaint-form { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 480px) {
