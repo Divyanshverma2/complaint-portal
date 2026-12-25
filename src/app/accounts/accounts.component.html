@@ -1,0 +1,111 @@
+<main class="accounts-page">
+  <header class="topbar">
+    <div class="brand"><span class="brand-icon">C</span><span>Complaint Portal</span></div>
+    <div class="topbar-actions">
+      <a routerLink="/dashboard" class="dashboard-link">Dashboard</a>
+      <button type="button" class="logout-link" (click)="signOut()">Sign out</button>
+    </div>
+  </header>
+
+  <div class="accounts-content">
+    <section class="page-heading">
+      <div>
+        <p class="eyebrow">Account administration</p>
+        <h1>Manage accounts</h1>
+      </div>
+      <span class="signed-in">Signed in as {{ username }}</span>
+    </section>
+
+    @if (errorMessage) {
+      <div class="alert alert-danger" role="alert">{{ errorMessage }}</div>
+    }
+    @if (successMessage) {
+      <div class="alert alert-success" role="status">{{ successMessage }}</div>
+    }
+
+    <section class="account-layout">
+      <form class="account-form" [formGroup]="accountForm" (ngSubmit)="submitAccount()" novalidate>
+        <h2>{{ editingId === null ? 'Create account' : 'Edit account' }}</h2>
+
+        <div class="mb-3">
+          <label for="account-username" class="form-label">Username</label>
+          <input id="account-username" class="form-control" formControlName="username" autocomplete="username" />
+          @if (accountForm.controls.username.touched && accountForm.controls.username.invalid) {
+            <div class="invalid-feedback d-block">Username is required.</div>
+          }
+        </div>
+
+        <div class="mb-3">
+          <label for="account-email" class="form-label">Email</label>
+          <input id="account-email" type="email" class="form-control" formControlName="email" autocomplete="email" />
+          @if (accountForm.controls.email.touched && accountForm.controls.email.invalid) {
+            <div class="invalid-feedback d-block">Enter a valid email address.</div>
+          }
+        </div>
+
+        <div class="mb-3">
+          <label for="account-password" class="form-label">Password</label>
+          <input id="account-password" type="password" class="form-control" formControlName="password" autocomplete="new-password" />
+          @if (accountForm.controls.password.touched && accountForm.controls.password.invalid) {
+            <div class="invalid-feedback d-block">Password must be at least 6 characters.</div>
+          }
+        </div>
+
+        <div class="mb-4">
+          <label for="account-role" class="form-label">Role</label>
+          <select id="account-role" class="form-select" formControlName="role">
+            @for (role of roles; track role) {
+              <option [value]="role">{{ role }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn primary-button">
+            {{ editingId === null ? 'Create account' : 'Save changes' }}
+          </button>
+          @if (editingId !== null) {
+            <button type="button" class="btn cancel-button" (click)="resetForm()">Cancel</button>
+          }
+        </div>
+      </form>
+
+      <section class="accounts-table-panel">
+        <div class="panel-heading">
+          <h2>Accounts</h2>
+          <span>{{ accounts.length }} total</span>
+        </div>
+
+        @if (isLoading) {
+          <p class="table-message">Loading accounts...</p>
+        } @else if (accounts.length === 0) {
+          <p class="table-message">No accounts found.</p>
+        } @else {
+          <div class="table-responsive">
+            <table class="table align-middle mb-0">
+              <thead>
+                <tr><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Actions</th></tr>
+              </thead>
+              <tbody>
+                @for (account of accounts; track account.id) {
+                  <tr>
+                    <td class="account-name">{{ account.username }}</td>
+                    <td>{{ account.email }}</td>
+                    <td>{{ account.role }}</td>
+                    <td><span class="status" [class.active]="account.active">{{ account.active ? 'Active' : 'Inactive' }}</span></td>
+                    <td>
+                      <div class="row-actions">
+                        <button type="button" class="edit-button" (click)="editAccount(account)">Edit</button>
+                        <button type="button" class="delete-button" (click)="deleteAccount(account)">Delete</button>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    </section>
+  </div>
+</main>

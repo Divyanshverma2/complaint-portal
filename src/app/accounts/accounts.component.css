@@ -1,0 +1,53 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  background: #f4f6f5;
+  color: #19231d;
+  font-family: "Aptos", "Segoe UI", sans-serif;
+}
+
+.accounts-page { min-height: 100vh; }
+.topbar { height: 68px; display: flex; align-items: center; justify-content: space-between; padding: 0 40px; background: #fff; border-bottom: 1px solid #e2e7e4; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; }
+.brand-icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 7px; background: #1f6f4a; color: #fff; }
+.topbar-actions { display: flex; align-items: center; gap: 20px; }
+.dashboard-link, .logout-link { border: 0; background: transparent; color: #4c5a53; font-weight: 700; text-decoration: none; cursor: pointer; }
+.accounts-content { width: min(1180px, calc(100% - 48px)); margin: 0 auto; padding: 36px 0; }
+.page-heading { display: flex; align-items: end; justify-content: space-between; margin-bottom: 24px; }
+.eyebrow { margin: 0 0 4px; color: #1f6f4a; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
+h1, h2 { margin: 0; }
+h1 { font-size: 2rem; }
+.signed-in { color: #68726c; font-size: 0.875rem; }
+.account-layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 20px; align-items: start; }
+.account-form, .accounts-table-panel { background: #fff; border: 1px solid #e2e7e4; border-radius: 8px; }
+.account-form { padding: 20px; }
+.account-form h2 { margin-bottom: 18px; font-size: 1.1rem; }
+.form-actions { display: flex; gap: 10px; }
+.primary-button { border: 0; border-radius: 6px; background: #1f6f4a; color: #fff; font-weight: 750; }
+.cancel-button { border: 1px solid #ccd5d0; color: #4c5751; }
+.accounts-table-panel { overflow: hidden; }
+.panel-heading { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; border-bottom: 1px solid #e8ece9; }
+.panel-heading h2 { font-size: 1.05rem; }
+.panel-heading span { color: #68726c; font-size: 0.8rem; }
+.table-message { margin: 0; padding: 24px 20px; color: #68726c; }
+.table th { color: #68726c; font-size: 0.75rem; text-transform: uppercase; }
+.table td { color: #4c5751; font-size: 0.875rem; }
+.account-name { color: #19231d !important; font-weight: 700; }
+.status { display: inline-block; padding: 5px 9px; border-radius: 999px; background: #eef1ef; color: #68726c; font-size: 0.75rem; font-weight: 750; }
+.status.active { background: #dff1e8; color: #1f6f4a; }
+.row-actions { display: flex; gap: 10px; }
+.edit-button, .delete-button { border: 0; background: transparent; font-weight: 750; }
+.edit-button { color: #1f6f4a; }
+.delete-button { color: #b23b3b; }
+
+@media (max-width: 900px) {
+  .account-layout { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 480px) {
+  .topbar { padding: 0 20px; }
+  .accounts-content { width: calc(100% - 32px); }
+  .page-heading { align-items: start; gap: 12px; }
+  .signed-in { display: none; }
+  .topbar-actions { gap: 10px; }
+}

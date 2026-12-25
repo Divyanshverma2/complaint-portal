@@ -1,6 +1,6 @@
 import { isPlatformBrowser } from '@angular/common';
 import { Component, inject, PLATFORM_ID } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-dashboard',
@@ -11,8 +11,11 @@ import { RouterLink } from '@angular/router';
 })
 export class DashboardComponent {
   private platformId = inject(PLATFORM_ID);
+  private router = inject(Router);
   username = isPlatformBrowser(this.platformId) ? sessionStorage.getItem('authUsername') || 'User' : 'User';
   role = isPlatformBrowser(this.platformId) ? sessionStorage.getItem('authRole') || 'User' : 'User';
+  activeAction = 'Recent complaints';
+  showAllComplaints = false;
 
   roleContent: Record<string, { title: string; action: string; stats: { label: string; value: number; detail: string }[] }> = {
     GramPradhan: {
@@ -45,6 +48,31 @@ export class DashboardComponent {
   complaints = [
     { id: 'CMP-1048', title: 'Water supply disruption', category: 'Utilities', status: 'In progress', date: 'Dec 20, 2026' },
     { id: 'CMP-1047', title: 'Street light not working', category: 'Infrastructure', status: 'Resolved', date: 'Dec 18, 2026' },
-    { id: 'CMP-1046', title: 'Garbage collection delay', category: 'Sanitation', status: 'Submitted', date: 'Dec 16, 2026' }
+    { id: 'CMP-1046', title: 'Garbage collection delay', category: 'Sanitation', status: 'Submitted', date: 'Dec 16, 2026' },
+    { id: 'CMP-1045', title: 'Road pothole complaint', category: 'Infrastructure', status: 'In progress', date: 'Dec 14, 2026' },
+    { id: 'CMP-1044', title: 'Public health centre shortage', category: 'Health', status: 'Submitted', date: 'Dec 12, 2026' },
+    { id: 'CMP-1043', title: 'Drainage blockage', category: 'Sanitation', status: 'Resolved', date: 'Dec 10, 2026' },
+    { id: 'CMP-1042', title: 'Illegal encroachment', category: 'Administration', status: 'Under review', date: 'Dec 8, 2026' },
+    { id: 'CMP-1041', title: 'School classroom damage', category: 'Education', status: 'Resolved', date: 'Dec 5, 2026' }
   ];
+
+  get visibleComplaints() {
+    return this.showAllComplaints ? this.complaints : this.complaints.slice(0, 3);
+  }
+
+  handlePrimaryAction(): void {
+    this.activeAction = this.content.action;
+  }
+
+  viewAllComplaints(): void {
+    this.showAllComplaints = !this.showAllComplaints;
+    this.activeAction = this.showAllComplaints ? 'All complaints' : 'Recent complaints';
+  }
+
+  signOut(): void {
+    if (isPlatformBrowser(this.platformId)) {
+      sessionStorage.clear();
+    }
+    this.router.navigate(['/login']);
+  }
 }

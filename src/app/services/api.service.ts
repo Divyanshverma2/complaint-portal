@@ -12,7 +12,7 @@ export interface ApiRequestOptions {
   providedIn: 'root'
 })
 export class ApiService {
-  private readonly authBaseUrl = 'http://localhost:1019';
+  private readonly apiBaseUrl = 'http://localhost:1019';
 
   constructor(private http: HttpClient) {}
 
@@ -42,7 +42,7 @@ export class ApiService {
     }
 
     const normalizedPath = path.replace(/^\/+/, '');
-    return `${this.authBaseUrl}/${normalizedPath}`;
+    return `${this.apiBaseUrl}/${normalizedPath}`;
   }
 
   private getOptions(options?: ApiRequestOptions) {
