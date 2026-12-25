@@ -34,6 +34,55 @@ interface ApiEnvelope<T> {
   data: T;
 }
 
+interface DocumentResponse {
+  id: number;
+  complaintId: number;
+  trackingId: string;
+  fileName: string;
+  contentType: string;
+  fileSize: number;
+  category: string;
+  uploadedBy: string;
+  uploadedAt: string;
+}
+
+interface EscalationResponse {
+  id: number;
+  complaintId: number;
+  complaintTrackingId: string;
+  departmentName: string;
+  district: string;
+  currentLevel: string;
+  status: string;
+  slaHours: number;
+  dueAt: string;
+  reason: string;
+}
+
+interface TimelineResponse {
+  id: number;
+  complaintId: number;
+  trackingId: string;
+  status: string;
+  headline: string;
+  details: string;
+  updatedBy: string;
+  eventTimestamp: string;
+}
+
+interface NotificationResponse {
+  id: number;
+  complaintId: number;
+  trackingId: string;
+  type: string;
+  recipient: string;
+  subject: string;
+  message: string;
+  status: string;
+  failureReason?: string;
+  createdAt: string;
+}
+
 @Component({
   selector: 'app-dashboard',
   standalone: true,
@@ -58,6 +107,18 @@ export class DashboardComponent implements OnInit {
   complaints: Complaint[] = [];
   categories: ComplaintCategory[] = [];
   statusOptions = ['SUBMITTED', 'UNDER_REVIEW', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'REJECTED', 'CLOSED'];
+  activeServiceTab = 'documents';
+  selectedComplaint: Complaint | null = null;
+  documents: DocumentResponse[] = [];
+  escalation: EscalationResponse | null = null;
+  timeline: TimelineResponse[] = [];
+  notifications: NotificationResponse[] = [];
+  documentCategory = 'SUPPORTING_RECORD';
+  documentFile: File | null = null;
+  escalationReason = '';
+  notificationRecipient = '';
+  notificationSubject = '';
+  notificationMessage = '';
 
   roleContent: Record<string, { title: string; action: string }> = {
     GramPradhan: { title: 'Village complaint overview', action: 'Review complaints' },
@@ -113,6 +174,12 @@ export class DashboardComponent implements OnInit {
       next: response => {
         this.complaints = [...(response.data || [])].sort((a, b) =>
           new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+        if (!this.selectedComplaint && this.complaints.length) {
+          this.selectComplaint(this.complaints[0]);
+        } else if (this.selectedComplaint) {
+          const updated = this.complaints.find(c => c.id === this.selectedComplaint?.id);
+          if (updated) this.selectedComplaint = updated;
+        }
         this.isLoading = false;
       },
       error: () => {
@@ -174,6 +241,17 @@ export class DashboardComponent implements OnInit {
         this.showComplaintForm = false;
         this.editingId = null;
         this.loadComplaints();
+        this.sendAutomaticEmail(
+          response.data,
+          'Complaint registered',
+          `Your complaint ${response.data.trackingId} has been registered successfully.`
+        );
+        this.recordTimeline(
+          response.data,
+          'SUBMITTED',
+          'Complaint registered',
+          'Complaint was created through the complaint portal.'
+        );
       },
       error: () => this.errorMessage = 'Could not save the complaint.'
     });
@@ -185,7 +263,20 @@ export class DashboardComponent implements OnInit {
       updatedBy: this.username,
       remarks: 'Status updated from portal'
     }).subscribe({
-      next: () => this.loadComplaints(),
+      next: response => {
+        this.loadComplaints();
+        this.sendAutomaticEmail(
+          response.data,
+          `Complaint status: ${this.displayStatus(status)}`,
+          `Your complaint ${response.data.trackingId} status is now ${this.displayStatus(status)}.`
+        );
+        this.recordTimeline(
+          response.data,
+          status,
+          `Status changed to ${this.displayStatus(status)}`,
+          'The complaint status was updated from the portal.'
+        );
+      },
       error: () => this.errorMessage = 'Could not update the complaint status.'
     });
   }
@@ -195,9 +286,178 @@ export class DashboardComponent implements OnInit {
     this.api.delete<ApiEnvelope<void>>(`api/complaints/${complaint.id}`).subscribe({
       next: () => {
         this.successMessage = 'Complaint deleted.';
+        if (this.selectedComplaint?.id === complaint.id) this.selectedComplaint = null;
         this.loadComplaints();
       },
       error: () => this.errorMessage = 'Could not delete the complaint.'
+    });
+  }
+
+  selectComplaint(complaint: Complaint): void {
+    this.selectedComplaint = complaint;
+    this.notificationRecipient = complaint.complainantEmail || '';
+    this.loadDocuments();
+    this.loadEscalation();
+    this.loadTimeline();
+    this.loadNotifications();
+  }
+
+  loadDocuments(): void {
+    if (!this.selectedComplaint) return;
+    this.api.get<ApiEnvelope<DocumentResponse[]>>(
+      `api/v1/documents/complaint/${this.selectedComplaint.id}`
+    ).subscribe({
+      next: response => this.documents = response.data || []
+    });
+  }
+
+  onDocumentFileChange(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.documentFile = input.files?.[0] || null;
+  }
+
+  uploadDocument(): void {
+    if (!this.selectedComplaint || !this.documentFile) {
+      this.errorMessage = 'Select a complaint and document file first.';
+      return;
+    }
+    const form = new FormData();
+    form.append('request', new Blob([JSON.stringify({
+      complaintId: this.selectedComplaint.id,
+      trackingId: this.selectedComplaint.trackingId,
+      category: this.documentCategory,
+      uploadedBy: this.username
+    })], { type: 'application/json' }));
+    form.append('file', this.documentFile);
+
+    this.api.post<ApiEnvelope<DocumentResponse>>('api/v1/documents/upload', form).subscribe({
+      next: response => {
+        this.successMessage = response.message;
+        this.documentFile = null;
+        this.loadDocuments();
+      },
+      error: () => this.errorMessage = 'Could not upload the document.'
+    });
+  }
+
+  deleteDocument(document: DocumentResponse): void {
+    if (!window.confirm(`Delete ${document.fileName}?`)) return;
+    this.api.delete<ApiEnvelope<void>>(`api/v1/documents/${document.id}`).subscribe({
+      next: () => {
+        this.successMessage = 'Document deleted.';
+        this.loadDocuments();
+      },
+      error: () => this.errorMessage = 'Could not delete the document.'
+    });
+  }
+
+  loadEscalation(): void {
+    if (!this.selectedComplaint) return;
+    this.api.get<ApiEnvelope<EscalationResponse>>(
+      `api/v1/escalations/complaint/${this.selectedComplaint.id}`
+    ).subscribe({
+      next: response => this.escalation = response.data,
+      error: () => this.escalation = null
+    });
+  }
+
+  startEscalation(): void {
+    if (!this.selectedComplaint) return;
+    this.api.post<ApiEnvelope<EscalationResponse>>(
+      `api/v1/escalations/complaint/${this.selectedComplaint.id}/start`,
+      {}
+    ).subscribe({
+      next: response => {
+        this.successMessage = response.message;
+        this.escalation = response.data;
+        this.loadEscalation();
+        this.recordTimeline(
+          this.selectedComplaint!,
+          'ESCALATED',
+          'Escalation process started',
+          this.escalationReason || 'Complaint escalated from the portal.'
+        );
+        this.sendAutomaticEmail(
+          this.selectedComplaint!,
+          `Complaint escalated - ${this.selectedComplaint!.trackingId}`,
+          this.escalationReason || 'Your complaint has entered the escalation process.'
+        );
+      },
+      error: () => this.errorMessage = 'Could not start escalation.'
+    });
+  }
+
+  loadTimeline(): void {
+    if (!this.selectedComplaint) return;
+    this.api.get<ApiEnvelope<TimelineResponse[]>>(
+      `api/v1/tracking/complaint/${this.selectedComplaint.id}/timeline`
+    ).subscribe({
+      next: response => this.timeline = response.data || []
+    });
+  }
+
+  recordTimeline(complaint: Complaint, status: string, headline: string, details: string): void {
+    this.api.post<ApiEnvelope<TimelineResponse>>(
+      `api/v1/tracking/events`,
+      {
+        complaintId: complaint.id,
+        trackingId: complaint.trackingId,
+        status,
+        headline,
+        details,
+        district: complaint.district,
+        departmentName: complaint.categoryName || 'General Administration',
+        updatedBy: this.username
+      }
+    ).subscribe({
+      next: () => this.loadTimeline(),
+      error: () => undefined
+    });
+  }
+
+  loadNotifications(): void {
+    if (!this.selectedComplaint) return;
+    this.api.get<ApiEnvelope<NotificationResponse[]>>(
+      `api/v1/notifications/complaint/${this.selectedComplaint.id}`
+    ).subscribe({
+      next: response => this.notifications = response.data || []
+    });
+  }
+
+  sendNotification(type: 'EMAIL' | 'SMS' | 'IN_APP'): void {
+    if (!this.selectedComplaint) return;
+    if (!this.notificationRecipient.trim() || !this.notificationMessage.trim()) {
+      this.errorMessage = 'Recipient and message are required.';
+      return;
+    }
+    this.api.post<ApiEnvelope<NotificationResponse>>('api/v1/notifications/send', {
+      complaintId: this.selectedComplaint.id,
+      trackingId: this.selectedComplaint.trackingId,
+      type,
+      recipient: this.notificationRecipient,
+      subject: this.notificationSubject || `Complaint update - ${this.selectedComplaint.trackingId}`,
+      message: this.notificationMessage
+    }).subscribe({
+      next: response => {
+        this.successMessage = 'Notification saved and processed.';
+        this.notificationMessage = '';
+        this.loadNotifications();
+      },
+      error: () => this.errorMessage = 'Could not send the notification.'
+    });
+  }
+
+  private sendAutomaticEmail(complaint: Complaint, subject: string, message: string): void {
+    if (!complaint.complainantEmail) return;
+    this.api.post<ApiEnvelope<NotificationResponse>>('api/v1/notifications/email', {
+      complaintId: complaint.id,
+      trackingId: complaint.trackingId,
+      recipient: complaint.complainantEmail,
+      subject,
+      message
+    }).subscribe({
+      next: () => this.loadNotifications(),
+      error: () => undefined
     });
   }
 

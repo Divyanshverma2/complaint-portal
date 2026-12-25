@@ -82,7 +82,11 @@
             </thead>
             <tbody>
               @for (complaint of visibleComplaints; track complaint.id) {
-                <tr>
+                <tr
+                  class="complaint-row"
+                  [class.selected-row]="selectedComplaint?.id === complaint.id"
+                  (click)="selectComplaint(complaint)"
+                >
                   <td>{{ complaint.trackingId || ('CMP-' + complaint.id) }}</td>
                   <td class="complaint-title">{{ complaint.subject }}</td>
                   <td>{{ complaint.categoryName || 'Not categorized' }}</td>
@@ -112,5 +116,132 @@
         </div>
       }
     </section>
+
+    @if (selectedComplaint) {
+      <section class="service-panel">
+        <div class="panel-heading service-heading">
+          <div>
+            <p class="eyebrow">Connected services</p>
+            <h2>{{ selectedComplaint.trackingId }} - {{ selectedComplaint.subject }}</h2>
+          </div>
+          <div class="service-tabs" aria-label="Complaint services">
+            <button type="button" [class.active]="activeServiceTab === 'documents'" (click)="activeServiceTab = 'documents'">Documents</button>
+            <button type="button" [class.active]="activeServiceTab === 'escalation'" (click)="activeServiceTab = 'escalation'">Escalation</button>
+            <button type="button" [class.active]="activeServiceTab === 'tracking'" (click)="activeServiceTab = 'tracking'">Tracking</button>
+            <button type="button" [class.active]="activeServiceTab === 'notifications'" (click)="activeServiceTab = 'notifications'">Notifications</button>
+          </div>
+        </div>
+
+        @if (activeServiceTab === 'documents') {
+          <div class="service-content">
+            <div class="upload-card">
+              <h3>Upload document</h3>
+              <label>Category
+                <select [(ngModel)]="documentCategory" name="documentCategory">
+                  <option value="IDENTITY_PROOF">Identity proof</option>
+                  <option value="ADDRESS_PROOF">Address proof</option>
+                  <option value="PHOTO_EVIDENCE">Photo evidence</option>
+                  <option value="OFFICIAL_APPLICATION">Official application</option>
+                  <option value="ESCALATION_REPORT">Escalation report</option>
+                  <option value="SUPPORTING_RECORD">Supporting record</option>
+                </select>
+              </label>
+              <input type="file" (change)="onDocumentFileChange($event)">
+              <button type="button" class="primary-button" (click)="uploadDocument()">Upload</button>
+            </div>
+            <div class="list-card">
+              <h3>Saved documents</h3>
+              @for (document of documents; track document.id) {
+                <div class="list-item">
+                  <div><strong>{{ document.fileName }}</strong><span>{{ document.category }} - {{ document.uploadedBy }}</span></div>
+                  <button type="button" class="delete-button" (click)="deleteDocument(document)">Delete</button>
+                </div>
+              } @empty {
+                <p class="table-message">No documents uploaded.</p>
+              }
+            </div>
+          </div>
+        }
+
+        @if (activeServiceTab === 'escalation') {
+          <div class="service-content">
+            <div class="upload-card">
+              <h3>Escalation action</h3>
+              <label>Reason / remarks
+                <textarea [(ngModel)]="escalationReason" name="escalationReason"></textarea>
+              </label>
+              <button type="button" class="primary-button" (click)="startEscalation()">Start escalation</button>
+            </div>
+            <div class="list-card">
+              <h3>Escalation record</h3>
+              @if (escalation) {
+                <div class="detail-grid">
+                  <div><span>Status</span><strong>{{ displayStatus(escalation.status) }}</strong></div>
+                  <div><span>Level</span><strong>{{ displayStatus(escalation.currentLevel) }}</strong></div>
+                  <div><span>Department</span><strong>{{ escalation.departmentName }}</strong></div>
+                  <div><span>District</span><strong>{{ escalation.district }}</strong></div>
+                  <div><span>SLA hours</span><strong>{{ escalation.slaHours }}</strong></div>
+                  <div><span>Due</span><strong>{{ escalation.dueAt ? displayDate(escalation.dueAt) : '-' }}</strong></div>
+                </div>
+              } @else {
+                <p class="table-message">No escalation exists for this complaint.</p>
+              }
+            </div>
+          </div>
+        }
+
+        @if (activeServiceTab === 'tracking') {
+          <div class="service-content single-column">
+            <div class="list-card">
+              <h3>Complaint timeline</h3>
+              @for (event of timeline; track event.id) {
+                <div class="timeline-item">
+                  <strong>{{ event.headline }}</strong>
+                  <span>{{ displayStatus(event.status) }} - {{ displayDate(event.eventTimestamp) }} - {{ event.updatedBy }}</span>
+                  @if (event.details) { <p>{{ event.details }}</p> }
+                </div>
+              } @empty {
+                <p class="table-message">No timeline events yet.</p>
+              }
+            </div>
+          </div>
+        }
+
+        @if (activeServiceTab === 'notifications') {
+          <div class="service-content">
+            <div class="upload-card">
+              <h3>Send notification</h3>
+              <label>Recipient
+                <input [(ngModel)]="notificationRecipient" name="notificationRecipient">
+              </label>
+              <label>Subject
+                <input [(ngModel)]="notificationSubject" name="notificationSubject">
+              </label>
+              <label>Message
+                <textarea [(ngModel)]="notificationMessage" name="notificationMessage"></textarea>
+              </label>
+              <div class="form-actions">
+                <button type="button" class="secondary-button" (click)="sendNotification('IN_APP')">In-app</button>
+                <button type="button" class="secondary-button" (click)="sendNotification('SMS')">SMS</button>
+                <button type="button" class="primary-button" (click)="sendNotification('EMAIL')">Send email</button>
+              </div>
+            </div>
+            <div class="list-card">
+              <h3>Saved notifications</h3>
+              @for (notification of notifications; track notification.id) {
+                <div class="notification-item">
+                  <strong>{{ notification.subject }}</strong>
+                  <span>{{ notification.type }} - {{ notification.status }} - {{ notification.recipient }}</span>
+                  <p>{{ notification.message }}</p>
+                  @if (notification.failureReason) { <small>{{ notification.failureReason }}</small> }
+                </div>
+              } @empty {
+                <p class="table-message">No notifications found.</p>
+              }
+            </div>
+          </div>
+        }
+      </section>
+    }
   </div>
 </main>

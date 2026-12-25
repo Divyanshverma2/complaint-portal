@@ -47,12 +47,40 @@ h1 { margin: 0; font-size: 2rem; }
 .delete-button { color: #b23b3b; }
 .status-select { min-height: 34px; width: 145px; font-size: 0.75rem; }
 .table-message { padding: 24px; text-align: center; color: #68726c; }
+.complaint-row { cursor: pointer; }
+.selected-row { background: #edf7f1; }
+.service-panel { margin-top: 20px; background: #fff; border: 1px solid #e2e7e4; border-radius: 8px; overflow: hidden; }
+.service-heading { align-items: center; }
+.service-heading .eyebrow { margin-bottom: 2px; }
+.service-heading h2 { font-size: 0.95rem; }
+.service-tabs { display: flex; gap: 6px; }
+.service-tabs button { border: 1px solid #d7dfda; border-radius: 5px; background: #fff; color: #4c5a53; padding: 7px 10px; font-weight: 750; cursor: pointer; }
+.service-tabs button.active { border-color: #1f6f4a; background: #e8f3ed; color: #1f6f4a; }
+.service-content { display: grid; grid-template-columns: minmax(260px, 0.8fr) minmax(420px, 1.2fr); gap: 16px; padding: 20px; }
+.service-content.single-column { grid-template-columns: 1fr; }
+.upload-card, .list-card { border: 1px solid #e4e9e6; border-radius: 7px; padding: 16px; }
+.upload-card h3, .list-card h3 { margin: 0 0 14px; font-size: 1rem; }
+.upload-card label { display: grid; gap: 6px; margin-bottom: 12px; color: #68726c; font-size: 0.82rem; font-weight: 750; }
+.upload-card textarea { min-height: 90px; }
+.list-item, .notification-item, .timeline-item { padding: 12px 0; border-bottom: 1px solid #edf0ee; }
+.list-item { display: flex; align-items: center; justify-content: space-between; }
+.list-item div { display: grid; }
+.list-item span, .notification-item span, .timeline-item span { color: #68726c; font-size: 0.78rem; }
+.notification-item p, .timeline-item p { margin: 6px 0 0; color: #4c5751; }
+.notification-item small { color: #b23b3b; }
+.timeline-item { display: grid; gap: 4px; }
+.detail-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.detail-grid div { display: grid; padding: 10px; border-radius: 5px; background: #f6f8f7; }
+.detail-grid span { color: #68726c; font-size: 0.75rem; }
 
 @media (max-width: 800px) {
   .topbar { padding: 0 20px; }
   .dashboard-content { width: min(100% - 32px, 1180px); }
   .stats-grid { grid-template-columns: repeat(2, 1fr); }
   .complaint-form { grid-template-columns: 1fr; }
+  .service-heading { align-items: start; gap: 12px; flex-direction: column; }
+  .service-tabs { width: 100%; flex-wrap: wrap; }
+  .service-content { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 480px) {
