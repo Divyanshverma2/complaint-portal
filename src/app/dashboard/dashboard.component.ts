@@ -119,8 +119,10 @@ export class DashboardComponent implements OnInit {
   notificationRecipient = '';
   notificationSubject = '';
   notificationMessage = '';
+  complaintComment = '';
 
   roleContent: Record<string, { title: string; action: string }> = {
+    Complainant: { title: 'Raise and track complaints', action: 'Create complaint' },
     GramPradhan: { title: 'Village complaint overview', action: 'Review complaints' },
     SHO: { title: 'Police station complaint overview', action: 'Review assigned cases' },
     ASP: { title: 'ASP jurisdiction overview', action: 'Monitor jurisdiction' },
@@ -130,6 +132,14 @@ export class DashboardComponent implements OnInit {
 
   content = this.roleContent[this.role] || { title: 'Complaint dashboard', action: 'View complaints' };
   complaintForm = this.emptyComplaint();
+
+  get isComplainant(): boolean {
+    return this.role === 'Complainant';
+  }
+
+  get canManageComplaints(): boolean {
+    return !this.isComplainant;
+  }
 
   ngOnInit(): void {
     if (isPlatformBrowser(this.platformId)) {
@@ -191,7 +201,13 @@ export class DashboardComponent implements OnInit {
 
   loadCategories(): void {
     this.api.get<ApiEnvelope<ComplaintCategory[]>>('api/complaints/categories').subscribe({
-      next: response => this.categories = response.data || []
+      next: response => {
+        this.categories = response.data || [];
+        if (!this.editingId && !this.complaintForm.categoryId && this.categories.length) {
+          this.complaintForm.categoryId = this.categories[0].id;
+        }
+      },
+      error: () => this.errorMessage = 'Could not load complaint categories.'
     });
   }
 
@@ -281,6 +297,33 @@ export class DashboardComponent implements OnInit {
     });
   }
 
+  addComplaintComment(): void {
+    if (!this.selectedComplaint) return;
+    const comment = this.complaintComment.trim();
+    if (!comment) {
+      this.errorMessage = 'Enter a comment first.';
+      return;
+    }
+
+    this.api.post<ApiEnvelope<TimelineResponse>>(
+      `api/complaints/${this.selectedComplaint.id}/history/comment`,
+      { comment, updatedBy: this.username }
+    ).subscribe({
+      next: response => {
+        this.successMessage = 'Comment added.';
+        this.complaintComment = '';
+        this.loadTimeline();
+        this.recordTimeline(
+          this.selectedComplaint!,
+          this.selectedComplaint!.status,
+          'Comment added',
+          comment
+        );
+      },
+      error: () => this.errorMessage = 'Could not add the comment.'
+    });
+  }
+
   deleteComplaint(complaint: Complaint): void {
     if (!window.confirm(`Delete complaint ${complaint.trackingId}?`)) return;
     this.api.delete<ApiEnvelope<void>>(`api/complaints/${complaint.id}`).subscribe({
@@ -296,6 +339,8 @@ export class DashboardComponent implements OnInit {
   selectComplaint(complaint: Complaint): void {
     this.selectedComplaint = complaint;
     this.notificationRecipient = complaint.complainantEmail || '';
+    this.notificationSubject = `Complaint update - ${complaint.trackingId}`;
+    this.notificationMessage = `Your complaint ${complaint.trackingId} is currently ${this.displayStatus(complaint.status)}.`;
     this.loadDocuments();
     this.loadEscalation();
     this.loadTimeline();
@@ -452,6 +497,7 @@ export class DashboardComponent implements OnInit {
     this.api.post<ApiEnvelope<NotificationResponse>>('api/v1/notifications/email', {
       complaintId: complaint.id,
       trackingId: complaint.trackingId,
+      type: 'EMAIL',
       recipient: complaint.complainantEmail,
       subject,
       message

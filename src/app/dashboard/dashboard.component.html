@@ -2,7 +2,9 @@
   <header class="topbar">
     <div class="brand"><span class="brand-icon">C</span><span>Complaint Portal</span></div>
     <div class="topbar-actions">
-      <a routerLink="/accounts" class="account-link">Manage accounts</a>
+      @if (!isComplainant) {
+        <a routerLink="/accounts" class="account-link">Manage accounts</a>
+      }
       <button type="button" class="logout-link" (click)="signOut()">Sign out</button>
     </div>
   </header>
@@ -13,7 +15,9 @@
         <p class="eyebrow">{{ role }} dashboard</p>
         <h1>{{ content.title }}</h1>
       </div>
-      <button type="button" class="btn primary-button" (click)="handlePrimaryAction()">Add complaint</button>
+      @if (isComplainant) {
+        <button type="button" class="btn primary-button" (click)="handlePrimaryAction()">Add complaint</button>
+      }
     </section>
 
     @if (successMessage) { <div class="alert success-alert">{{ successMessage }}</div> }
@@ -41,8 +45,8 @@
           <label>Tehsil / Block<input [(ngModel)]="complaintForm.tehsilOrBlock" name="tehsilOrBlock"></label>
           <label>Address<input [(ngModel)]="complaintForm.locationAddress" name="locationAddress"></label>
           <label>Category
-            <select [(ngModel)]="complaintForm.categoryId" name="categoryId">
-              <option [ngValue]="null">Auto classify</option>
+            <select [(ngModel)]="complaintForm.categoryId" name="categoryId" required [disabled]="!categories.length">
+              <option [ngValue]="null" disabled>Select a category</option>
               @for (category of categories; track category.id) {
                 <option [ngValue]="category.id">{{ category.name }}</option>
               }
@@ -96,6 +100,7 @@
                       [ngModel]="complaint.status"
                       (ngModelChange)="updateStatus(complaint, $event)"
                       [attr.aria-label]="'Status for ' + complaint.trackingId"
+                      [disabled]="isComplainant"
                     >
                       @for (status of statusOptions; track status) {
                         <option [value]="status">{{ displayStatus(status) }}</option>
@@ -104,8 +109,10 @@
                   </td>
                   <td>{{ displayDate(complaint.createdAt) }}</td>
                   <td class="actions">
-                    <button type="button" class="edit-button" (click)="editComplaint(complaint)">Edit</button>
-                    <button type="button" class="delete-button" (click)="deleteComplaint(complaint)">Delete</button>
+                    @if (canManageComplaints) {
+                      <button type="button" class="edit-button" (click)="editComplaint(complaint)">Edit</button>
+                      <button type="button" class="delete-button" (click)="deleteComplaint(complaint)">Delete</button>
+                    }
                   </td>
                 </tr>
               } @empty {
@@ -194,6 +201,14 @@
           <div class="service-content single-column">
             <div class="list-card">
               <h3>Complaint timeline</h3>
+              @if (canManageComplaints) {
+                <div class="comment-card">
+                  <label>Comment
+                    <textarea [(ngModel)]="complaintComment" name="complaintComment" placeholder="Add an update for the complainant"></textarea>
+                  </label>
+                  <button type="button" class="primary-button" (click)="addComplaintComment()">Add comment</button>
+                </div>
+              }
               @for (event of timeline; track event.id) {
                 <div class="timeline-item">
                   <strong>{{ event.headline }}</strong>

@@ -28,7 +28,7 @@ export class AccountsComponent implements OnInit {
   private router = inject(Router);
 
   accounts: Account[] = [];
-  roles = ['GramPradhan', 'SHO', 'ASP', 'DSP', 'CMJansunwai'];
+  roles = ['Complainant', 'GramPradhan', 'SHO', 'ASP', 'DSP', 'CMJansunwai'];
   editingId: number | null = null;
   isLoading = false;
   errorMessage = '';
