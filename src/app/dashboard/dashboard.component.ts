@@ -109,6 +109,7 @@ export class DashboardComponent implements OnInit {
   statusOptions = ['SUBMITTED', 'UNDER_REVIEW', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'REJECTED', 'CLOSED'];
   activeServiceTab = 'documents';
   selectedComplaint: Complaint | null = null;
+  showComplaintPopup = false;
   documents: DocumentResponse[] = [];
   escalation: EscalationResponse | null = null;
   timeline: TimelineResponse[] = [];
@@ -158,7 +159,7 @@ export class DashboardComponent implements OnInit {
       district: '',
       tehsilOrBlock: '',
       locationAddress: '',
-      priority: 'MEDIUM',
+      priority: '',
       categoryId: null as number | null
     };
   }
@@ -345,6 +346,15 @@ export class DashboardComponent implements OnInit {
     this.loadEscalation();
     this.loadTimeline();
     this.loadNotifications();
+  }
+
+  openComplaintPopup(complaint: Complaint): void {
+    this.selectComplaint(complaint);
+    this.showComplaintPopup = true;
+  }
+
+  closeComplaintPopup(): void {
+    this.showComplaintPopup = false;
   }
 
   loadDocuments(): void {

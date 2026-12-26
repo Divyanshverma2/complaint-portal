@@ -49,6 +49,7 @@ h1 { margin: 0; font-size: 2rem; }
 .table-message { padding: 24px; text-align: center; color: #68726c; }
 .complaint-row { cursor: pointer; }
 .selected-row { background: #edf7f1; }
+.complaint-id-button { border: 0; background: transparent; color: #1f6f4a; padding: 0; font-weight: 800; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .service-panel { margin-top: 20px; background: #fff; border: 1px solid #e2e7e4; border-radius: 8px; overflow: hidden; }
 .service-heading { align-items: center; }
 .service-heading .eyebrow { margin-bottom: 2px; }

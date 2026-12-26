@@ -91,7 +91,15 @@
                   [class.selected-row]="selectedComplaint?.id === complaint.id"
                   (click)="selectComplaint(complaint)"
                 >
-                  <td>{{ complaint.trackingId || ('CMP-' + complaint.id) }}</td>
+                  <td>
+                    <button
+                      type="button"
+                      class="complaint-id-button"
+                      (click)="openComplaintPopup(complaint); $event.stopPropagation()"
+                    >
+                      {{ complaint.trackingId || ('CMP-' + complaint.id) }}
+                    </button>
+                  </td>
                   <td class="complaint-title">{{ complaint.subject }}</td>
                   <td>{{ complaint.categoryName || 'Not categorized' }}</td>
                   <td>
@@ -257,6 +265,43 @@
           </div>
         }
       </section>
+    }
+
+    @if (showComplaintPopup && selectedComplaint) {
+      <div class="complaint-modal-backdrop" role="presentation" (click)="closeComplaintPopup()">
+        <section
+          class="complaint-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="complaint-popup-title"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="complaint-modal-heading">
+            <div>
+              <p class="eyebrow">Complaint details</p>
+              <h2 id="complaint-popup-title">{{ selectedComplaint.trackingId || ('CMP-' + selectedComplaint.id) }} </h2>
+            </div>
+            <button type="button" class="modal-close-button" aria-label="Close complaint details" (click)="closeComplaintPopup()">&times;</button>
+          </div>
+
+          <div class="complaint-modal-body">
+            <div class="complaint-detail-grid">
+              <div><span>Subject</span><strong>{{ selectedComplaint.subject }}</strong></div>
+              <div><span>Status</span><strong>{{ displayStatus(selectedComplaint.status) }}</strong></div>
+              <div><span>Category</span><strong>{{ selectedComplaint.categoryName || 'Not categorized' }}</strong></div>
+              <div><span>Priority</span><strong>{{ displayStatus(selectedComplaint.priority) }}</strong></div>
+              <div><span>Complainant</span><strong>{{ selectedComplaint.complainantName }}</strong></div>
+              <div><span>Phone</span><strong>{{ selectedComplaint.complainantPhone || '-' }}</strong></div>
+              <div><span>Email</span><strong>{{ selectedComplaint.complainantEmail || '-' }}</strong></div>
+              <div><span>Date</span><strong>{{ displayDate(selectedComplaint.createdAt) }}</strong></div>
+              <div><span>District</span><strong>{{ selectedComplaint.district }}</strong></div>
+              <div><span>Tehsil / Block</span><strong>{{ selectedComplaint.tehsilOrBlock || '-' }}</strong></div>
+              <div class="detail-wide"><span>Address</span><strong>{{ selectedComplaint.locationAddress || '-' }}</strong></div>
+              <div class="detail-wide"><span>Description</span><strong>{{ selectedComplaint.description || '-' }}</strong></div>
+            </div>
+          </div>
+        </section>
+      </div>
     }
   </div>
 </main>
