@@ -57,6 +57,20 @@ interface EscalationResponse {
   slaHours: number;
   dueAt: string;
   reason: string;
+  createdAt: string;
+}
+
+interface EscalationStageResponse {
+  id: number;
+  escalationId: number;
+  stageOrder: number;
+  level: string;
+  status: string;
+  authorityName: string;
+  startedAt: string;
+  dueAt: string;
+  completedAt: string;
+  remarks: string;
 }
 
 interface TimelineResponse {
@@ -112,6 +126,7 @@ export class DashboardComponent implements OnInit {
   showComplaintPopup = false;
   documents: DocumentResponse[] = [];
   escalation: EscalationResponse | null = null;
+  escalationStages: EscalationStageResponse[] = [];
   timeline: TimelineResponse[] = [];
   notifications: NotificationResponse[] = [];
   documentCategory = 'SUPPORTING_RECORD';
@@ -120,6 +135,7 @@ export class DashboardComponent implements OnInit {
   notificationRecipient = '';
   notificationSubject = '';
   notificationMessage = '';
+  notificationSendingType: 'EMAIL' | 'SMS' | 'IN_APP' | null = null;
   complaintComment = '';
 
   roleContent: Record<string, { title: string; action: string }> = {
@@ -339,7 +355,7 @@ export class DashboardComponent implements OnInit {
 
   selectComplaint(complaint: Complaint): void {
     this.selectedComplaint = complaint;
-    this.notificationRecipient = complaint.complainantEmail || '';
+    this.notificationRecipient = complaint.complainantEmail || complaint.complainantPhone || '';
     this.notificationSubject = `Complaint update - ${complaint.trackingId}`;
     this.notificationMessage = `Your complaint ${complaint.trackingId} is currently ${this.displayStatus(complaint.status)}.`;
     this.loadDocuments();
@@ -411,9 +427,30 @@ export class DashboardComponent implements OnInit {
     this.api.get<ApiEnvelope<EscalationResponse>>(
       `api/v1/escalations/complaint/${this.selectedComplaint.id}`
     ).subscribe({
-      next: response => this.escalation = response.data,
-      error: () => this.escalation = null
+      next: response => {
+        this.escalation = response.data;
+        this.escalationStages = [];
+        if (this.escalation?.id) {
+          this.api.get<ApiEnvelope<EscalationStageResponse[]>>(
+            `api/v1/escalations/${this.escalation.id}/history`
+          ).subscribe({
+            next: historyResponse => this.escalationStages = historyResponse.data || [],
+            error: () => this.escalationStages = []
+          });
+        }
+      },
+      error: () => {
+        this.escalation = null;
+        this.escalationStages = [];
+      }
     });
+  }
+
+  escalationScheduleDue(day: number): string {
+    if (!this.escalation?.createdAt) return '-';
+    const due = new Date(this.escalation.createdAt);
+    due.setDate(due.getDate() + day);
+    return this.displayDate(due.toISOString());
   }
 
   startEscalation(): void {
@@ -481,24 +518,40 @@ export class DashboardComponent implements OnInit {
 
   sendNotification(type: 'EMAIL' | 'SMS' | 'IN_APP'): void {
     if (!this.selectedComplaint) return;
+    if (this.notificationSendingType) return;
     if (!this.notificationRecipient.trim() || !this.notificationMessage.trim()) {
       this.errorMessage = 'Recipient and message are required.';
       return;
     }
+    this.errorMessage = '';
+    this.successMessage = '';
+    this.notificationSendingType = type;
+    let recipient = this.notificationRecipient.trim();
+    if (type === 'SMS' && this.selectedComplaint.complainantPhone &&
+        recipient === (this.selectedComplaint.complainantEmail || '')) {
+      recipient = this.selectedComplaint.complainantPhone;
+    }
+    const subject = (this.notificationSubject || `Complaint update - ${this.selectedComplaint.trackingId}`).trim();
+    const message = this.notificationMessage.trim();
     this.api.post<ApiEnvelope<NotificationResponse>>('api/v1/notifications/send', {
       complaintId: this.selectedComplaint.id,
       trackingId: this.selectedComplaint.trackingId,
       type,
-      recipient: this.notificationRecipient,
-      subject: this.notificationSubject || `Complaint update - ${this.selectedComplaint.trackingId}`,
-      message: this.notificationMessage
+      recipient,
+      subject,
+      message
     }).subscribe({
-      next: response => {
-        this.successMessage = 'Notification saved and processed.';
+      next: () => {
+        const channel = type === 'IN_APP' ? 'In-app notification' : type === 'SMS' ? 'SMS' : 'Email';
+        this.successMessage = `${channel} sent successfully.`;
         this.notificationMessage = '';
+        this.notificationSendingType = null;
         this.loadNotifications();
       },
-      error: () => this.errorMessage = 'Could not send the notification.'
+      error: () => {
+        this.errorMessage = 'Could not send the notification.';
+        this.notificationSendingType = null;
+      }
     });
   }
 

@@ -198,6 +198,24 @@
                   <div><span>SLA hours</span><strong>{{ escalation.slaHours }}</strong></div>
                   <div><span>Due</span><strong>{{ escalation.dueAt ? displayDate(escalation.dueAt) : '-' }}</strong></div>
                 </div>
+                <h4 class="schedule-heading"> escalation schedule</h4>
+                <div class="escalation-schedule">
+                  <div><strong>Gram Pradhan</strong><span>Within 2 days</span><b>{{ escalationScheduleDue(2) }}</b></div>
+                  <div><strong>SHO</strong><span>Within 3 days</span><b>{{ escalationScheduleDue(3) }}</b></div>
+                  <div><strong>ASP</strong><span>Within 4 days</span><b>{{ escalationScheduleDue(4) }}</b></div>
+                  <div><strong>DSP</strong><span>Within 5 days</span><b>{{ escalationScheduleDue(5) }}</b></div>
+                  <div><strong>CM</strong><span>Within 6 days</span><b>{{ escalationScheduleDue(6) }}</b></div>
+                </div>
+                @if (escalationStages.length) {
+                  <h4 class="schedule-heading">Escalation history</h4>
+                  @for (stage of escalationStages; track stage.id) {
+                    <div class="schedule-history">
+                      <strong>{{ displayStatus(stage.level) }}</strong>
+                      <span>{{ displayStatus(stage.status) }}</span>
+                      <span>Due {{ stage.dueAt ? displayDate(stage.dueAt) : '-' }}</span>
+                    </div>
+                  }
+                }
               } @else {
                 <p class="table-message">No escalation exists for this complaint.</p>
               }
@@ -232,21 +250,47 @@
 
         @if (activeServiceTab === 'notifications') {
           <div class="service-content">
-            <div class="upload-card">
+            <div class="upload-card notification-card">
               <h3>Send notification</h3>
-              <label>Recipient
-                <input [(ngModel)]="notificationRecipient" name="notificationRecipient">
-              </label>
-              <label>Subject
-                <input [(ngModel)]="notificationSubject" name="notificationSubject">
-              </label>
-              <label>Message
-                <textarea [(ngModel)]="notificationMessage" name="notificationMessage"></textarea>
-              </label>
+              <div class="notification-fields">
+                <label>Recipient
+                  <input
+                    [(ngModel)]="notificationRecipient"
+                    name="notificationRecipient"
+                    required
+                    autocomplete="off"
+                    placeholder="Email address or phone number"
+                    [attr.aria-label]="'Notification recipient'"
+                  >
+                </label>
+                <label>Subject
+                  <input
+                    [(ngModel)]="notificationSubject"
+                    name="notificationSubject"
+                    placeholder="Complaint update"
+                    [attr.aria-label]="'Notification subject'"
+                  >
+                </label>
+                <label>Message
+                  <textarea
+                    [(ngModel)]="notificationMessage"
+                    name="notificationMessage"
+                    required
+                    placeholder="Enter the notification message"
+                    [attr.aria-label]="'Notification message'"
+                  ></textarea>
+                </label>
+              </div>
               <div class="form-actions">
-                <button type="button" class="secondary-button" (click)="sendNotification('IN_APP')">In-app</button>
-                <button type="button" class="secondary-button" (click)="sendNotification('SMS')">SMS</button>
-                <button type="button" class="primary-button" (click)="sendNotification('EMAIL')">Send email</button>
+                <button type="button" class="secondary-button" [disabled]="notificationSendingType !== null" (click)="sendNotification('IN_APP')">
+                  {{ notificationSendingType === 'IN_APP' ? 'Sending...' : 'In-app' }}
+                </button>
+                <button type="button" class="secondary-button" [disabled]="notificationSendingType !== null" (click)="sendNotification('SMS')">
+                  {{ notificationSendingType === 'SMS' ? 'Sending...' : 'SMS' }}
+                </button>
+                <button type="button" class="primary-button" [disabled]="notificationSendingType !== null" (click)="sendNotification('EMAIL')">
+                  {{ notificationSendingType === 'EMAIL' ? 'Sending...' : 'Send email' }}
+                </button>
               </div>
             </div>
             <div class="list-card">
