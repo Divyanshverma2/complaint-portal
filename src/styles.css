@@ -1,1 +1,20 @@
 /* You can add global styles to this file, and also import other style files */
+
+.complaint-modal-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px; background: rgba(25, 35, 29, 0.48); }
+.complaint-modal { width: min(720px, 100%); max-height: calc(100vh - 48px); overflow: auto; border-radius: 8px; background: #fff; box-shadow: 0 20px 50px rgba(25, 35, 29, 0.24); }
+.complaint-modal-heading { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; border-bottom: 1px solid #e8ece9; }
+.complaint-modal-heading h2 { margin: 0; font-size: 1.15rem; }
+.modal-close-button { width: 36px; height: 36px; border: 1px solid #d7dfda; border-radius: 6px; background: #fff; color: #4c5a53; font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.complaint-modal-body { padding: 20px; }
+.complaint-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.complaint-detail-grid div { display: grid; gap: 4px; min-height: 58px; padding: 10px 12px; border-radius: 6px; background: #f6f8f7; }
+.complaint-detail-grid span { color: #68726c; font-size: 0.75rem; }
+.complaint-detail-grid strong { color: #19231d; font-size: 0.875rem; }
+.complaint-detail-grid .detail-wide { grid-column: 1 / -1; }
+
+@media (max-width: 480px) {
+  .complaint-modal-backdrop { padding: 12px; }
+  .complaint-modal-body { padding: 12px; }
+  .complaint-detail-grid { grid-template-columns: 1fr; }
+  .complaint-detail-grid .detail-wide { grid-column: auto; }
+}

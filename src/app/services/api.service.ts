@@ -12,12 +12,23 @@ export interface ApiRequestOptions {
   providedIn: 'root'
 })
 export class ApiService {
-  private readonly authBaseUrl = 'http://localhost:1019';
+  private readonly apiBaseUrl = 'http://localhost:1019';
 
   constructor(private http: HttpClient) {}
 
   get<T>(path: string, options?: ApiRequestOptions): Observable<T> {
     return this.http.get<T>(this.resolveUrl(path), this.getOptions(options));
+  }
+
+  getBlob(path: string): Observable<Blob> {
+    const headers = this.buildHeaders(
+      new HttpHeaders({ Accept: 'application/octet-stream' })
+    );
+    return this.http.get(this.resolveUrl(path), {
+      headers,
+      responseType: 'blob',
+      withCredentials: false
+    });
   }
 
   post<T>(path: string, body: unknown = null, options?: ApiRequestOptions): Observable<T> {
@@ -42,7 +53,7 @@ export class ApiService {
     }
 
     const normalizedPath = path.replace(/^\/+/, '');
-    return `${this.authBaseUrl}/${normalizedPath}`;
+    return `${this.apiBaseUrl}/${normalizedPath}`;
   }
 
   private getOptions(options?: ApiRequestOptions) {

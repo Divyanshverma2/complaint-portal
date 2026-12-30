@@ -1,7 +1,12 @@
 <main class="dashboard-page">
   <header class="topbar">
     <div class="brand"><span class="brand-icon">C</span><span>Complaint Portal</span></div>
-    <a routerLink="/login" class="logout-link">Sign out</a>
+    <div class="topbar-actions">
+      @if (!isComplainant) {
+        <a routerLink="/accounts" class="account-link">Manage accounts</a>
+      }
+      <button type="button" class="logout-link" (click)="signOut()">Sign out</button>
+    </div>
   </header>
 
   <div class="dashboard-content">
@@ -10,37 +15,483 @@
         <p class="eyebrow">{{ role }} dashboard</p>
         <h1>{{ content.title }}</h1>
       </div>
-      <button type="button" class="btn primary-button">{{ content.action }}</button>
+      @if (isComplainant) {
+        <button type="button" class="btn primary-button" (click)="handlePrimaryAction()">Add complaint</button>
+      }
     </section>
 
+    @if (successMessage) { <div class="alert success-alert">{{ successMessage }}</div> }
+    @if (errorMessage) { <div class="alert error-alert">{{ errorMessage }}</div> }
+
     <section class="stats-grid" aria-label="Complaint summary">
-      @for (stat of content.stats; track stat.label) {
+      @for (stat of stats; track stat.label) {
         <article><p>{{ stat.label }}</p><strong>{{ stat.value }}</strong><span>{{ stat.detail }}</span></article>
       }
     </section>
 
+    @if (showComplaintForm) {
+      <section class="complaint-form-panel">
+        <div class="panel-heading">
+          <h2>{{ editingId ? 'Edit complaint' : 'New complaint' }}</h2>
+          <button type="button" class="view-button" (click)="cancelForm()">Close</button>
+        </div>
+        <form class="complaint-form" (ngSubmit)="saveComplaint()">
+          <label>Subject<input [(ngModel)]="complaintForm.subject" name="subject" required></label>
+          <label>Description<textarea [(ngModel)]="complaintForm.description" name="description" required></textarea></label>
+          <label>Complainant name<input [(ngModel)]="complaintForm.complainantName" name="complainantName" required></label>
+          <label>Phone<input [(ngModel)]="complaintForm.complainantPhone" name="complainantPhone" required></label>
+          <label>Email<input type="email" [(ngModel)]="complaintForm.complainantEmail" name="complainantEmail"></label>
+          <label>District<input [(ngModel)]="complaintForm.district" name="district" required></label>
+          <label>Tehsil / Block<input [(ngModel)]="complaintForm.tehsilOrBlock" name="tehsilOrBlock"></label>
+          <label>Address<input [(ngModel)]="complaintForm.locationAddress" name="locationAddress"></label>
+          <label>Category
+            <select [(ngModel)]="complaintForm.categoryId" name="categoryId" required [disabled]="!categories.length">
+              <option [ngValue]="null" disabled>Select a category</option>
+              @for (category of categories; track category.id) {
+                <option [ngValue]="category.id">{{ category.name }}</option>
+              }
+            </select>
+          </label>
+          <label>Priority
+            <select [(ngModel)]="complaintForm.priority" name="priority">
+              <option value="LOW">Low</option>
+              <option value="MEDIUM">Medium</option>
+              <option value="HIGH">High</option>
+              <option value="CRITICAL">Critical</option>
+            </select>
+          </label>
+          <div class="form-actions">
+            <button type="button" class="secondary-button" (click)="cancelForm()">Cancel</button>
+            <button type="submit" class="primary-button">{{ editingId ? 'Update complaint' : 'Save complaint' }}</button>
+          </div>
+        </form>
+      </section>
+    }
+
     <section class="complaints-panel">
       <div class="panel-heading">
-        <h2>Recent complaints</h2>
-        <button type="button" class="view-button">View all</button>
+        <h2>{{ activeAction }}</h2>
+        <button type="button" class="view-button" (click)="viewAllComplaints()" [attr.aria-expanded]="showAllComplaints">
+          {{ showAllComplaints ? 'View recent' : 'View all' }}
+        </button>
       </div>
 
-      <div class="table-responsive">
-        <table class="table align-middle mb-0">
-          <thead><tr><th>ID</th><th>Complaint</th><th>Category</th><th>Status</th><th>Date</th></tr></thead>
-          <tbody>
-            @for (complaint of complaints; track complaint.id) {
-              <tr>
-                <td>{{ complaint.id }}</td>
-                <td class="complaint-title">{{ complaint.title }}</td>
-                <td>{{ complaint.category }}</td>
-                <td><span class="status" [class.resolved]="complaint.status === 'Resolved'">{{ complaint.status }}</span></td>
-                <td>{{ complaint.date }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+      @if (isLoading) {
+        <div class="table-message">Loading complaints...</div>
+      } @else {
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead>
+              <tr><th>ID</th><th>Complaint</th><th>Category</th><th>Status</th><th>Date</th><th>Actions</th></tr>
+            </thead>
+            <tbody>
+              @for (complaint of visibleComplaints; track complaint.id) {
+                <tr
+                  class="complaint-row"
+                  [class.selected-row]="selectedComplaint?.id === complaint.id"
+                  (click)="selectComplaint(complaint)"
+                >
+                  <td>
+                    <button
+                      type="button"
+                      class="complaint-id-button"
+                      (click)="openComplaintPopup(complaint); $event.stopPropagation()"
+                    >
+                      {{ complaint.trackingId || ('CMP-' + complaint.id) }}
+                    </button>
+                  </td>
+                  <td class="complaint-title">{{ complaint.subject }}</td>
+                  <td>{{ complaint.categoryName || 'Not categorized' }}</td>
+                  <td>
+                    <select
+                      class="status-select"
+                      [ngModel]="complaint.status"
+                      (ngModelChange)="updateStatus(complaint, $event)"
+                      [attr.aria-label]="'Status for ' + complaint.trackingId"
+                      [disabled]="isComplainant"
+                    >
+                      @for (status of statusOptions; track status) {
+                        <option [value]="status">{{ displayStatus(status) }}</option>
+                      }
+                    </select>
+                  </td>
+                  <td>{{ displayDate(complaint.createdAt) }}</td>
+                  <td class="actions">
+                    @if (canManageComplaints) {
+                      <button type="button" class="edit-button" (click)="editComplaint(complaint)">Edit</button>
+                      <button type="button" class="delete-button" (click)="deleteComplaint(complaint)">Delete</button>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6" class="table-message">No complaints found.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
     </section>
+
+    @if (selectedComplaint) {
+      <section class="service-panel">
+        <div class="panel-heading service-heading">
+          <div>
+            <p class="eyebrow">Connected services</p>
+            <h2>{{ selectedComplaint.trackingId }} - {{ selectedComplaint.subject }}</h2>
+          </div>
+          <div class="service-tabs" aria-label="Complaint services">
+            <button type="button" [class.active]="activeServiceTab === 'documents'" (click)="activeServiceTab = 'documents'">Documents</button>
+            <button type="button" [class.active]="activeServiceTab === 'escalation'" (click)="activeServiceTab = 'escalation'">Escalation</button>
+            <button type="button" [class.active]="activeServiceTab === 'tracking'" (click)="activeServiceTab = 'tracking'">Tracking</button>
+            <button type="button" [class.active]="activeServiceTab === 'notifications'" (click)="activeServiceTab = 'notifications'">Notifications</button>
+          </div>
+        </div>
+
+        @if (activeServiceTab === 'documents') {
+          <div class="storage-workspace p-3">
+            <div class="storage-generator-grid row g-3">
+              <div class="upload-card storage-card col-lg-4">
+                <h3>Upload document</h3>
+                <label>Category
+                  <select [(ngModel)]="documentCategory" name="documentCategory">
+                    <option value="IDENTITY_PROOF">Identity proof</option>
+                    <option value="ADDRESS_PROOF">Address proof</option>
+                    <option value="PHOTO_EVIDENCE">Photo evidence</option>
+                    <option value="OFFICIAL_APPLICATION">Official application</option>
+                    <option value="ESCALATION_REPORT">Escalation report</option>
+                    <option value="SUPPORTING_RECORD">Supporting record</option>
+                  </select>
+                </label>
+                <div class="document-file-picker">
+                  <input
+                    #documentFileInput
+                    id="documentFile"
+                    type="file"
+                    (change)="onDocumentFileChange($event)"
+                    aria-label="Choose document file">
+                  <label for="documentFile">Choose File</label>
+                  <span>{{ documentFile?.name || 'No file chosen' }}</span>
+                </div>
+                <button type="button" class="primary-button" [disabled]="documentUploading" (click)="uploadDocument(); documentFileInput.value = ''">
+                  {{ documentUploading ? 'Uploading...' : 'Upload document' }}
+                </button>
+              </div>
+
+              <div class="upload-card storage-card col-lg-4">
+                <h3>Generate application</h3>
+                <label>Subject
+                  <input [(ngModel)]="applicationForm.subject" name="applicationSubject">
+                </label>
+                <label>Body
+                  <textarea [(ngModel)]="applicationForm.body" name="applicationBody"></textarea>
+                </label>
+                <label>Applicant name
+                  <input [(ngModel)]="applicationForm.applicantName" name="applicationApplicant">
+                </label>
+                <label>Authority
+                  <select [(ngModel)]="applicationForm.authorityName" name="applicationAuthority">
+                    <option value="Gram Pradhan">Gram Pradhan</option>
+                    <option value="SHO">SHO</option>
+                    <option value="ASP">ASP</option>
+                    <option value="DSP/CO">DSP/CO</option>
+                    <option value="Jansunwai">Jansunwai</option>
+                  </select>
+                </label>
+                <label>District
+                  <input [(ngModel)]="applicationForm.district" name="applicationDistrict" [placeholder]="selectedComplaint.district">
+                </label>
+                <div class="storage-inline-fields">
+                  <label>Language
+                    <select [(ngModel)]="applicationForm.language" name="applicationLanguage">
+                      <option value="EN">English</option>
+                      <option value="HI">Hindi</option>
+                    </select>
+                  </label>
+                  <label>Format
+                    <select [(ngModel)]="applicationForm.format" name="applicationFormat">
+                      <option value="PDF">PDF</option>
+                      <option value="DOCX">Word</option>
+                      <option value="HTML">HTML</option>
+                    </select>
+                  </label>
+                </div>
+                <button type="button" class="primary-button" [disabled]="applicationGenerating" (click)="generateApplication()">
+                  {{ applicationGenerating ? 'Generating...' : 'Generate application' }}
+                </button>
+              </div>
+
+              <div class="upload-card storage-card col-lg-4">
+                <h3>Generate report</h3>
+                <label>Report title
+                  <input [(ngModel)]="reportForm.reportTitle" name="reportTitle">
+                </label>
+                <label>Department
+                  <input [(ngModel)]="reportForm.departmentName" name="reportDepartment" [placeholder]="selectedComplaint.categoryName || 'General Administration'">
+                </label>
+                <label>District
+                  <input [(ngModel)]="reportForm.district" name="reportDistrict" [placeholder]="selectedComplaint.district">
+                </label>
+                <label>Summary
+                  <textarea [(ngModel)]="reportForm.summaryNotes" name="reportSummary"></textarea>
+                </label>
+                <label>Format
+                  <select [(ngModel)]="reportForm.format" name="reportFormat">
+                    <option value="PDF">PDF</option>
+                    <option value="DOCX">Word</option>
+                    <option value="HTML">HTML</option>
+                  </select>
+                </label>
+                <button type="button" class="primary-button" [disabled]="reportGenerating" (click)="generateReport()">
+                  {{ reportGenerating ? 'Generating...' : 'Generate report' }}
+                </button>
+              </div>
+            </div>
+
+            <div class="list-card storage-list">
+              <div class="storage-list-heading d-flex align-items-center justify-content-between gap-2 mb-2">
+                <h3>Saved items</h3>
+                <select [(ngModel)]="storageType" name="storageType" aria-label="Saved item type">
+                  <option value="DOCUMENTS">Documents ({{ documents.length }})</option>
+                  <option value="APPLICATIONS">Applications ({{ applications.length }})</option>
+                  <option value="REPORTS">Reports ({{ reports.length }})</option>
+                </select>
+              </div>
+
+              @if (storageType === 'DOCUMENTS') {
+                @if (documentsLoading) {
+                  <p class="table-message">Loading documents...</p>
+                } @else if (documents.length) {
+                  <div class="saved-items-list">
+                    @for (document of documents; track document.id) {
+                      <article class="saved-item-preview" [class.selected-saved-item]="selectedDocumentId === document.id">
+                        <button type="button" class="saved-item-main" (click)="selectedDocumentId = document.id">
+                        <strong>{{ document.fileName }}</strong>
+                        <span>{{ document.category }} - {{ document.uploadedBy }}</span>
+                        @if (document.fileSize) { <span>{{ (document.fileSize / 1024).toFixed(1) }} KB</span> }
+                        <span>{{ displayDate(document.uploadedAt) }}</span>
+                        </button>
+                        <button type="button" class="view-button" (click)="downloadSavedItem('documents', document.id)">Download</button>
+                      </article>
+                    }
+                  </div>
+                } @else {
+                  <p class="table-message">No documents uploaded.</p>
+                }
+              }
+
+              @if (storageType === 'APPLICATIONS') {
+                @if (applicationsLoading) {
+                  <p class="table-message">Loading applications...</p>
+                } @else if (applications.length) {
+                  <div class="saved-items-list">
+                    @for (application of applications; track application.id) {
+                      <article class="saved-item-preview" [class.selected-saved-item]="selectedApplicationId === application.id">
+                        <button type="button" class="saved-item-main" (click)="selectedApplicationId = application.id">
+                        <strong>{{ application.fileName }}</strong>
+                        <span>{{ application.subject }} - {{ application.authorityName }}</span>
+                        <span>{{ displayDate(application.generatedAt) }} - {{ application.format }}</span>
+                        </button>
+                        <button type="button" class="view-button" (click)="downloadSavedItem('applications', application.id)">Download</button>
+                      </article>
+                    }
+                  </div>
+                } @else {
+                  <p class="table-message">No applications generated.</p>
+                }
+              }
+
+              @if (storageType === 'REPORTS') {
+                @if (reportsLoading) {
+                  <p class="table-message">Loading reports...</p>
+                } @else if (reports.length) {
+                  <div class="saved-items-list">
+                    @for (report of reports; track report.id) {
+                      <article class="saved-item-preview" [class.selected-saved-item]="selectedReportId === report.id">
+                        <button type="button" class="saved-item-main" (click)="selectedReportId = report.id">
+                        <strong>{{ report.fileName }}</strong>
+                        <span>{{ report.reportTitle }} - {{ report.departmentName || 'General Administration' }}</span>
+                        <span>{{ displayDate(report.generatedAt) }} - {{ report.format }}</span>
+                        </button>
+                        <button type="button" class="view-button" (click)="downloadSavedItem('reports', report.id)">Download</button>
+                      </article>
+                    }
+                  </div>
+                } @else {
+                  <p class="table-message">No reports generated.</p>
+                }
+              }
+            </div>
+          </div>
+        }
+
+        @if (activeServiceTab === 'escalation') {
+          <div class="service-content">
+            <div class="upload-card">
+              <h3>Escalation action</h3>
+              <label>Reason / remarks
+                <textarea [(ngModel)]="escalationReason" name="escalationReason"></textarea>
+              </label>
+              <button type="button" class="primary-button" (click)="startEscalation()">Start escalation</button>
+            </div>
+            <div class="list-card">
+              <h3>Escalation record</h3>
+              @if (escalation) {
+                <div class="detail-grid">
+                  <div><span>Status</span><strong>{{ displayStatus(escalation.status) }}</strong></div>
+                  <div><span>Level</span><strong>{{ displayStatus(escalation.currentLevel) }}</strong></div>
+                  <div><span>Department</span><strong>{{ escalation.departmentName }}</strong></div>
+                  <div><span>District</span><strong>{{ escalation.district }}</strong></div>
+                  <div><span>SLA hours</span><strong>{{ escalation.slaHours }}</strong></div>
+                  <div><span>Due</span><strong>{{ escalation.dueAt ? displayDate(escalation.dueAt) : '-' }}</strong></div>
+                </div>
+                <h4 class="schedule-heading"> escalation schedule</h4>
+                <div class="escalation-schedule">
+                  <div><strong>Gram Pradhan</strong><span>Within 2 days</span><b>{{ escalationScheduleDue(2) }}</b></div>
+                  <div><strong>SHO</strong><span>Within 3 days</span><b>{{ escalationScheduleDue(3) }}</b></div>
+                  <div><strong>ASP</strong><span>Within 4 days</span><b>{{ escalationScheduleDue(4) }}</b></div>
+                  <div><strong>DSP</strong><span>Within 5 days</span><b>{{ escalationScheduleDue(5) }}</b></div>
+                  <div><strong>CM</strong><span>Within 6 days</span><b>{{ escalationScheduleDue(6) }}</b></div>
+                </div>
+                @if (escalationStages.length) {
+                  <h4 class="schedule-heading">Escalation history</h4>
+                  @for (stage of escalationStages; track stage.id) {
+                    <div class="schedule-history">
+                      <strong>{{ displayStatus(stage.level) }}</strong>
+                      <span>{{ displayStatus(stage.status) }}</span>
+                      <span>Due {{ stage.dueAt ? displayDate(stage.dueAt) : '-' }}</span>
+                    </div>
+                  }
+                }
+              } @else {
+                <p class="table-message">No escalation exists for this complaint.</p>
+              }
+            </div>
+          </div>
+        }
+
+        @if (activeServiceTab === 'tracking') {
+          <div class="service-content single-column">
+            <div class="list-card">
+              <h3>Complaint timeline</h3>
+              @if (canManageComplaints) {
+                <div class="comment-card">
+                  <label>Comment
+                    <textarea [(ngModel)]="complaintComment" name="complaintComment" placeholder="Add an update for the complainant"></textarea>
+                  </label>
+                  <button type="button" class="primary-button" (click)="addComplaintComment()">Add comment</button>
+                </div>
+              }
+              @for (event of timeline; track event.id) {
+                <div class="timeline-item">
+                  <strong>{{ event.headline }}</strong>
+                  <span>{{ displayStatus(event.status) }} - {{ displayDate(event.eventTimestamp) }} - {{ event.updatedBy }}</span>
+                  @if (event.details) { <p>{{ event.details }}</p> }
+                </div>
+              } @empty {
+                <p class="table-message">No timeline events yet.</p>
+              }
+            </div>
+          </div>
+        }
+
+        @if (activeServiceTab === 'notifications') {
+          <div class="service-content">
+            <div class="upload-card notification-card">
+              <h3>Send notification</h3>
+              <div class="notification-fields">
+                <label>Recipient
+                  <input
+                    [(ngModel)]="notificationRecipient"
+                    name="notificationRecipient"
+                    required
+                    autocomplete="off"
+                    placeholder="Email address or phone number"
+                    [attr.aria-label]="'Notification recipient'"
+                  >
+                </label>
+                <label>Subject
+                  <input
+                    [(ngModel)]="notificationSubject"
+                    name="notificationSubject"
+                    placeholder="Complaint update"
+                    [attr.aria-label]="'Notification subject'"
+                  >
+                </label>
+                <label>Message
+                  <textarea
+                    [(ngModel)]="notificationMessage"
+                    name="notificationMessage"
+                    required
+                    placeholder="Enter the notification message"
+                    [attr.aria-label]="'Notification message'"
+                  ></textarea>
+                </label>
+              </div>
+              <div class="form-actions">
+                <button type="button" class="secondary-button" [disabled]="notificationSendingType !== null" (click)="sendNotification('IN_APP')">
+                  {{ notificationSendingType === 'IN_APP' ? 'Sending...' : 'In-app' }}
+                </button>
+                <button type="button" class="secondary-button" [disabled]="notificationSendingType !== null" (click)="sendNotification('SMS')">
+                  {{ notificationSendingType === 'SMS' ? 'Sending...' : 'SMS' }}
+                </button>
+                <button type="button" class="primary-button" [disabled]="notificationSendingType !== null" (click)="sendNotification('EMAIL')">
+                  {{ notificationSendingType === 'EMAIL' ? 'Sending...' : 'Send email' }}
+                </button>
+              </div>
+            </div>
+            <div class="list-card">
+              <h3>Saved notifications</h3>
+              @for (notification of notifications; track notification.id) {
+                <div class="notification-item">
+                  <strong>{{ notification.subject }}</strong>
+                  <span>{{ notification.type }} - {{ notification.status }} - {{ notification.recipient }}</span>
+                  <p>{{ notification.message }}</p>
+                  @if (notification.failureReason) { <small>{{ notification.failureReason }}</small> }
+                </div>
+              } @empty {
+                <p class="table-message">No notifications found.</p>
+              }
+            </div>
+          </div>
+        }
+      </section>
+    }
+
+    @if (showComplaintPopup && selectedComplaint) {
+      <div class="complaint-modal-backdrop" role="presentation" (click)="closeComplaintPopup()">
+        <section
+          class="complaint-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="complaint-popup-title"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="complaint-modal-heading">
+            <div>
+              <p class="eyebrow">Complaint details</p>
+              <h2 id="complaint-popup-title">{{ selectedComplaint.trackingId || ('CMP-' + selectedComplaint.id) }} </h2>
+            </div>
+            <button type="button" class="modal-close-button" aria-label="Close complaint details" (click)="closeComplaintPopup()">&times;</button>
+          </div>
+
+          <div class="complaint-modal-body">
+            <div class="complaint-detail-grid">
+              <div><span>Subject</span><strong>{{ selectedComplaint.subject }}</strong></div>
+              <div><span>Status</span><strong>{{ displayStatus(selectedComplaint.status) }}</strong></div>
+              <div><span>Category</span><strong>{{ selectedComplaint.categoryName || 'Not categorized' }}</strong></div>
+              <div><span>Priority</span><strong>{{ displayStatus(selectedComplaint.priority) }}</strong></div>
+              <div><span>Complainant</span><strong>{{ selectedComplaint.complainantName }}</strong></div>
+              <div><span>Phone</span><strong>{{ selectedComplaint.complainantPhone || '-' }}</strong></div>
+              <div><span>Email</span><strong>{{ selectedComplaint.complainantEmail || '-' }}</strong></div>
+              <div><span>Date</span><strong>{{ displayDate(selectedComplaint.createdAt) }}</strong></div>
+              <div><span>District</span><strong>{{ selectedComplaint.district }}</strong></div>
+              <div><span>Tehsil / Block</span><strong>{{ selectedComplaint.tehsilOrBlock || '-' }}</strong></div>
+              <div class="detail-wide"><span>Address</span><strong>{{ selectedComplaint.locationAddress || '-' }}</strong></div>
+              <div class="detail-wide"><span>Description</span><strong>{{ selectedComplaint.description || '-' }}</strong></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    }
   </div>
 </main>
