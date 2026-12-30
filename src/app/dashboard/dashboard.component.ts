@@ -149,9 +149,10 @@ export class DashboardComponent implements OnInit {
   complaints: Complaint[] = [];
   categories: ComplaintCategory[] = [];
   statusOptions = ['SUBMITTED', 'UNDER_REVIEW', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'REJECTED', 'CLOSED'];
-  activeServiceTab = 'documents';
+  activeServiceTab = 'details-documents';
   selectedComplaint: Complaint | null = null;
   showComplaintPopup = false;
+  showServicesPopup = false;
   documents: DocumentResponse[] = [];
   escalation: EscalationResponse | null = null;
   escalationStages: EscalationStageResponse[] = [];
@@ -160,6 +161,7 @@ export class DashboardComponent implements OnInit {
   applications: GeneratedApplicationResponse[] = [];
   reports: GeneratedReportResponse[] = [];
   storageType: 'DOCUMENTS' | 'APPLICATIONS' | 'REPORTS' = 'DOCUMENTS';
+  activeGeneratorTab: 'documents' | 'applications' | 'reports' = 'documents';
   documentsLoading = false;
   applicationsLoading = false;
   reportsLoading = false;
@@ -169,21 +171,21 @@ export class DashboardComponent implements OnInit {
   applicationGenerating = false;
   reportGenerating = false;
   applicationForm = {
-    language: 'EN',
+    language: 'EN | HI',
     subject: '',
     body: '',
     applicantName: '',
     applicantPhone: '',
-    authorityName: 'Gram Pradhan',
+    authorityName: '',
     authorityDesignation: '',
     district: '',
-    format: 'PDF'
+    format: 'PDF | DOCX | HTML'
   };
   reportForm = {
     reportTitle: '',
     district: '',
     departmentName: '',
-    format: 'PDF',
+    format: 'PDF | DOCX | HTML',
     totalComplaints: 0,
     escalatedCount: 0,
     resolvedCount: 0,
@@ -440,11 +442,23 @@ export class DashboardComponent implements OnInit {
 
   openComplaintPopup(complaint: Complaint): void {
     this.selectComplaint(complaint);
-    this.showComplaintPopup = true;
+    this.activeServiceTab = 'details-documents';
+    this.showComplaintPopup = false;
+    this.showServicesPopup = true;
   }
 
   closeComplaintPopup(): void {
     this.showComplaintPopup = false;
+  }
+
+  openServicesPopup(complaint: Complaint): void {
+    this.selectComplaint(complaint);
+    this.activeServiceTab = 'details-documents';
+    this.showServicesPopup = true;
+  }
+
+  closeServicesPopup(): void {
+    this.showServicesPopup = false;
   }
 
   loadDocuments(): void {
@@ -452,7 +466,7 @@ export class DashboardComponent implements OnInit {
     const complaintId = this.selectedComplaint.id;
     this.documentsLoading = true;
     this.api.get<ApiEnvelope<DocumentResponse[]>>(
-      `api/v1/documents/complaint/${complaintId}`
+      `api/documents/complaint/${complaintId}`
     ).subscribe({
       next: response => {
         if (this.selectedComplaint?.id === complaintId) {
@@ -494,7 +508,7 @@ export class DashboardComponent implements OnInit {
     })], { type: 'application/json' }));
     form.append('file', this.documentFile);
 
-    this.api.post<ApiEnvelope<DocumentResponse>>('api/v1/documents/upload', form).subscribe({
+    this.api.post<ApiEnvelope<DocumentResponse>>('api/documents/upload', form).subscribe({
       next: response => {
         const uploaded = response.data;
         if (uploaded) {
@@ -522,7 +536,7 @@ export class DashboardComponent implements OnInit {
     const complaintId = this.selectedComplaint.id;
     this.applicationsLoading = true;
     this.api.get<ApiEnvelope<GeneratedApplicationResponse[]>>(
-      `api/v1/applications/complaint/${complaintId}`
+      `api/applications/complaint/${complaintId}`
     ).subscribe({
       next: response => {
         if (this.selectedComplaint?.id === complaintId) {
@@ -547,7 +561,7 @@ export class DashboardComponent implements OnInit {
     const complaintId = this.selectedComplaint.id;
     this.reportsLoading = true;
     this.api.get<ApiEnvelope<GeneratedReportResponse[]>>(
-      `api/v1/reports/complaint/${complaintId}`
+      `api/reports/complaint/${complaintId}`
     ).subscribe({
       next: response => {
         if (this.selectedComplaint?.id === complaintId) {
@@ -586,7 +600,7 @@ export class DashboardComponent implements OnInit {
     this.errorMessage = '';
     this.successMessage = '';
     this.applicationGenerating = true;
-    this.api.post<ApiEnvelope<GeneratedApplicationResponse>>('api/v1/applications/generate', form).subscribe({
+    this.api.post<ApiEnvelope<GeneratedApplicationResponse>>('api/applications/generate', form).subscribe({
       next: response => {
         this.applicationGenerating = false;
         this.successMessage = response.message || 'Application generated and saved.';
@@ -611,7 +625,7 @@ export class DashboardComponent implements OnInit {
     this.errorMessage = '';
     this.successMessage = '';
     this.reportGenerating = true;
-    this.api.post<ApiEnvelope<GeneratedReportResponse>>('api/v1/reports/generate', {
+    this.api.post<ApiEnvelope<GeneratedReportResponse>>('api/reports/generate', {
       complaintId: this.selectedComplaint.id,
       reportTitle,
       district: this.reportForm.district.trim() || this.selectedComplaint.district,
@@ -635,6 +649,32 @@ export class DashboardComponent implements OnInit {
     });
   }
 
+  viewSavedDocument(id: number): void {
+    const viewWindow = window.open('', '_blank');
+    if (!viewWindow) {
+      this.errorMessage = 'Your browser blocked the document preview. Allow pop-ups and try again.';
+      return;
+    }
+    viewWindow.opener = null;
+
+    this.api.getBlob(`api/documents/${id}/download`).subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        viewWindow.location.href = url;
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      },
+      error: error => {
+        viewWindow.close();
+        if (error?.status === 401) {
+          this.errorMessage = 'Your session expired. Please sign in again.';
+          this.signOut();
+        } else {
+          this.errorMessage = 'Could not open the saved document.';
+        }
+      }
+    });
+  }
+
   downloadSavedItem(type: 'documents' | 'applications' | 'reports', id: number): void {
     const fileName = type === 'documents'
       ? this.documents.find(item => item.id === id)?.fileName
@@ -642,7 +682,7 @@ export class DashboardComponent implements OnInit {
         ? this.applications.find(item => item.id === id)?.fileName
         : this.reports.find(item => item.id === id)?.fileName;
 
-    this.api.getBlob(`api/v1/${type}/${id}/download`).subscribe({
+    this.api.getBlob(`api/${type}/${id}/download`).subscribe({
       next: blob => {
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
@@ -678,7 +718,7 @@ export class DashboardComponent implements OnInit {
 
   deleteDocument(document: DocumentResponse): void {
     if (!window.confirm(`Delete ${document.fileName}?`)) return;
-    this.api.delete<ApiEnvelope<void>>(`api/v1/documents/${document.id}`).subscribe({
+    this.api.delete<ApiEnvelope<void>>(`api/documents/${document.id}`).subscribe({
       next: () => {
         this.successMessage = 'Document deleted.';
         this.loadDocuments();
@@ -690,14 +730,14 @@ export class DashboardComponent implements OnInit {
   loadEscalation(): void {
     if (!this.selectedComplaint) return;
     this.api.get<ApiEnvelope<EscalationResponse>>(
-      `api/v1/escalations/complaint/${this.selectedComplaint.id}`
+      `api/escalations/complaint/${this.selectedComplaint.id}`
     ).subscribe({
       next: response => {
         this.escalation = response.data;
         this.escalationStages = [];
         if (this.escalation?.id) {
           this.api.get<ApiEnvelope<EscalationStageResponse[]>>(
-            `api/v1/escalations/${this.escalation.id}/history`
+            `api/escalations/${this.escalation.id}/history`
           ).subscribe({
             next: historyResponse => this.escalationStages = historyResponse.data || [],
             error: () => this.escalationStages = []
@@ -721,7 +761,7 @@ export class DashboardComponent implements OnInit {
   startEscalation(): void {
     if (!this.selectedComplaint) return;
     this.api.post<ApiEnvelope<EscalationResponse>>(
-      `api/v1/escalations/complaint/${this.selectedComplaint.id}/start`,
+      `api/escalations/complaint/${this.selectedComplaint.id}/start`,
       {}
     ).subscribe({
       next: response => {
@@ -747,7 +787,7 @@ export class DashboardComponent implements OnInit {
   loadTimeline(): void {
     if (!this.selectedComplaint) return;
     this.api.get<ApiEnvelope<TimelineResponse[]>>(
-      `api/v1/tracking/complaint/${this.selectedComplaint.id}/timeline`
+      `api/tracking/complaint/${this.selectedComplaint.id}/timeline`
     ).subscribe({
       next: response => this.timeline = response.data || []
     });
@@ -755,7 +795,7 @@ export class DashboardComponent implements OnInit {
 
   recordTimeline(complaint: Complaint, status: string, headline: string, details: string): void {
     this.api.post<ApiEnvelope<TimelineResponse>>(
-      `api/v1/tracking/events`,
+      `api/tracking/events`,
       {
         complaintId: complaint.id,
         trackingId: complaint.trackingId,
@@ -775,7 +815,7 @@ export class DashboardComponent implements OnInit {
   loadNotifications(): void {
     if (!this.selectedComplaint) return;
     this.api.get<ApiEnvelope<NotificationResponse[]>>(
-      `api/v1/notifications/complaint/${this.selectedComplaint.id}`
+      `api/notifications/complaint/${this.selectedComplaint.id}`
     ).subscribe({
       next: response => this.notifications = response.data || []
     });
@@ -798,7 +838,7 @@ export class DashboardComponent implements OnInit {
     }
     const subject = (this.notificationSubject || `Complaint update - ${this.selectedComplaint.trackingId}`).trim();
     const message = this.notificationMessage.trim();
-    this.api.post<ApiEnvelope<NotificationResponse>>('api/v1/notifications/send', {
+    this.api.post<ApiEnvelope<NotificationResponse>>('api/notifications/send', {
       complaintId: this.selectedComplaint.id,
       trackingId: this.selectedComplaint.trackingId,
       type,
@@ -822,7 +862,7 @@ export class DashboardComponent implements OnInit {
 
   private sendAutomaticEmail(complaint: Complaint, subject: string, message: string): void {
     if (!complaint.complainantEmail) return;
-    this.api.post<ApiEnvelope<NotificationResponse>>('api/v1/notifications/email', {
+    this.api.post<ApiEnvelope<NotificationResponse>>('api/notifications/email', {
       complaintId: complaint.id,
       trackingId: complaint.trackingId,
       type: 'EMAIL',

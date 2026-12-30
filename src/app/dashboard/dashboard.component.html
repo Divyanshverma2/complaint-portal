@@ -89,7 +89,7 @@
                 <tr
                   class="complaint-row"
                   [class.selected-row]="selectedComplaint?.id === complaint.id"
-                  (click)="selectComplaint(complaint)"
+                  (click)="openServicesPopup(complaint)"
                 >
                   <td>
                     <button
@@ -107,6 +107,7 @@
                       class="status-select"
                       [ngModel]="complaint.status"
                       (ngModelChange)="updateStatus(complaint, $event)"
+                      (click)="$event.stopPropagation()"
                       [attr.aria-label]="'Status for ' + complaint.trackingId"
                       [disabled]="isComplainant"
                     >
@@ -118,8 +119,8 @@
                   <td>{{ displayDate(complaint.createdAt) }}</td>
                   <td class="actions">
                     @if (canManageComplaints) {
-                      <button type="button" class="edit-button" (click)="editComplaint(complaint)">Edit</button>
-                      <button type="button" class="delete-button" (click)="deleteComplaint(complaint)">Delete</button>
+                      <button type="button" class="edit-button" (click)="editComplaint(complaint); $event.stopPropagation()">Edit</button>
+                      <button type="button" class="delete-button" (click)="deleteComplaint(complaint); $event.stopPropagation()">Delete</button>
                     }
                   </td>
                 </tr>
@@ -132,25 +133,73 @@
       }
     </section>
 
-    @if (selectedComplaint) {
-      <section class="service-panel">
+    @if (selectedComplaint && showServicesPopup) {
+      <div class="service-modal-backdrop" role="presentation" (click)="closeServicesPopup()">
+      <section
+        class="service-panel service-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="service-popup-title"
+        (click)="$event.stopPropagation()"
+      >
         <div class="panel-heading service-heading">
           <div>
             <p class="eyebrow">Connected services</p>
-            <h2>{{ selectedComplaint.trackingId }} - {{ selectedComplaint.subject }}</h2>
+            <h2 id="service-popup-title">{{ selectedComplaint.trackingId }} - {{ selectedComplaint.subject }}</h2>
           </div>
           <div class="service-tabs" aria-label="Complaint services">
-            <button type="button" [class.active]="activeServiceTab === 'documents'" (click)="activeServiceTab = 'documents'">Documents</button>
+            <button type="button" [class.active]="activeServiceTab === 'details-documents'" (click)="activeServiceTab = 'details-documents'">Details & Documents</button>
             <button type="button" [class.active]="activeServiceTab === 'escalation'" (click)="activeServiceTab = 'escalation'">Escalation</button>
             <button type="button" [class.active]="activeServiceTab === 'tracking'" (click)="activeServiceTab = 'tracking'">Tracking</button>
             <button type="button" [class.active]="activeServiceTab === 'notifications'" (click)="activeServiceTab = 'notifications'">Notifications</button>
           </div>
+          <button type="button" class="service-modal-close" aria-label="Close connected services" (click)="closeServicesPopup()">&times;</button>
         </div>
 
-        @if (activeServiceTab === 'documents') {
-          <div class="storage-workspace p-3">
+        @if (activeServiceTab === 'details-documents') {
+          <div class="complaint-modal-body details-tab-body">
+            <div class="details-section-heading">
+              <div>
+                <p class="eyebrow">Complaint record</p>
+                <h3>Complaint details</h3>
+              </div>
+              <span class="details-record-id">{{ selectedComplaint.trackingId }}</span>
+            </div>
+            <div class="complaint-summary-strip">
+              <div><span>Status</span><strong>{{ displayStatus(selectedComplaint.status) }}</strong></div>
+              <div><span>Priority</span><strong>{{ displayStatus(selectedComplaint.priority) }}</strong></div>
+              <div><span>Category</span><strong>{{ selectedComplaint.categoryName || 'Not categorized' }}</strong></div>
+              <div><span>District</span><strong>{{ selectedComplaint.district }}</strong></div>
+            </div>
+            <div class="complaint-detail-grid">
+              <div><span>Subject</span><strong>{{ selectedComplaint.subject }}</strong></div>
+              <div><span>Status</span><strong>{{ displayStatus(selectedComplaint.status) }}</strong></div>
+              <div><span>Category</span><strong>{{ selectedComplaint.categoryName || 'Not categorized' }}</strong></div>
+              <div><span>Priority</span><strong>{{ displayStatus(selectedComplaint.priority) }}</strong></div>
+              <div><span>Complainant</span><strong>{{ selectedComplaint.complainantName }}</strong></div>
+              <div><span>Phone</span><strong>{{ selectedComplaint.complainantPhone || '-' }}</strong></div>
+              <div><span>Email</span><strong>{{ selectedComplaint.complainantEmail || '-' }}</strong></div>
+              <div><span>Date</span><strong>{{ displayDate(selectedComplaint.createdAt) }}</strong></div>
+              <div><span>District</span><strong>{{ selectedComplaint.district }}</strong></div>
+              <div><span>Tehsil / Block</span><strong>{{ selectedComplaint.tehsilOrBlock || '-' }}</strong></div>
+              <div class="detail-wide"><span>Address</span><strong>{{ selectedComplaint.locationAddress || '-' }}</strong></div>
+              <div class="detail-wide"><span>Description</span><strong>{{ selectedComplaint.description || '-' }}</strong></div>
+            </div>
+          </div>
+        }
+
+        @if (activeServiceTab === 'details-documents') {
+          <div class="storage-workspace p-3 combined-documents-section">
+            <div class="details-section-heading document-section-heading">
+              <div>
+                <p class="eyebrow">Evidence and records</p>
+                <h3>Documents</h3>
+              </div>
+              <span class="document-count-badge">{{ documents.length }} uploaded</span>
+            </div>
             <div class="storage-generator-grid row g-3">
-              <div class="upload-card storage-card col-lg-4">
+              @if (activeGeneratorTab === 'documents') {
+              <div class="upload-card storage-card col-12 col-lg-7">
                 <h3>Upload document</h3>
                 <label>Category
                   <select [(ngModel)]="documentCategory" name="documentCategory">
@@ -172,12 +221,14 @@
                   <label for="documentFile">Choose File</label>
                   <span>{{ documentFile?.name || 'No file chosen' }}</span>
                 </div>
-                <button type="button" class="primary-button" [disabled]="documentUploading" (click)="uploadDocument(); documentFileInput.value = ''">
+                <button type="button" class="primary-button" style="width: 100%" [disabled]="documentUploading" (click)="uploadDocument(); documentFileInput.value = ''">
                   {{ documentUploading ? 'Uploading...' : 'Upload document' }}
                 </button>
               </div>
+              }
 
-              <div class="upload-card storage-card col-lg-4">
+              @if (activeGeneratorTab === 'applications') {
+              <div class="upload-card storage-card col-12 col-lg-7">
                 <h3>Generate application</h3>
                 <label>Subject
                   <input [(ngModel)]="applicationForm.subject" name="applicationSubject">
@@ -219,8 +270,10 @@
                   {{ applicationGenerating ? 'Generating...' : 'Generate application' }}
                 </button>
               </div>
+              }
 
-              <div class="upload-card storage-card col-lg-4">
+              @if (activeGeneratorTab === 'reports') {
+              <div class="upload-card storage-card col-12 col-lg-7">
                 <h3>Generate report</h3>
                 <label>Report title
                   <input [(ngModel)]="reportForm.reportTitle" name="reportTitle">
@@ -245,15 +298,14 @@
                   {{ reportGenerating ? 'Generating...' : 'Generate report' }}
                 </button>
               </div>
+              }
             </div>
 
             <div class="list-card storage-list">
               <div class="storage-list-heading d-flex align-items-center justify-content-between gap-2 mb-2">
                 <h3>Saved items</h3>
-                <select [(ngModel)]="storageType" name="storageType" aria-label="Saved item type">
+                <select [(ngModel)]="storageType" name="storageType" aria-label="Saved item type" disabled>
                   <option value="DOCUMENTS">Documents ({{ documents.length }})</option>
-                  <option value="APPLICATIONS">Applications ({{ applications.length }})</option>
-                  <option value="REPORTS">Reports ({{ reports.length }})</option>
                 </select>
               </div>
 
@@ -261,18 +313,38 @@
                 @if (documentsLoading) {
                   <p class="table-message">Loading documents...</p>
                 } @else if (documents.length) {
-                  <div class="saved-items-list">
-                    @for (document of documents; track document.id) {
-                      <article class="saved-item-preview" [class.selected-saved-item]="selectedDocumentId === document.id">
-                        <button type="button" class="saved-item-main" (click)="selectedDocumentId = document.id">
-                        <strong>{{ document.fileName }}</strong>
-                        <span>{{ document.category }} - {{ document.uploadedBy }}</span>
-                        @if (document.fileSize) { <span>{{ (document.fileSize / 1024).toFixed(1) }} KB</span> }
-                        <span>{{ displayDate(document.uploadedAt) }}</span>
-                        </button>
-                        <button type="button" class="view-button" (click)="downloadSavedItem('documents', document.id)">Download</button>
-                      </article>
-                    }
+                  <div class="document-table-wrap">
+                    <table class="document-table">
+                      <thead>
+                        <tr>
+                          <th>Document</th>
+                          <th>Category</th>
+                          <th>Uploaded by</th>
+                          <th>Size</th>
+                          <th>Date</th>
+                          <th class="document-actions-heading">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (document of documents; track document.id) {
+                          <tr>
+                            <td>
+                              <button type="button" class="document-link" (click)="viewSavedDocument(document.id)">
+                                {{ document.fileName }}
+                              </button>
+                            </td>
+                            <td>{{ document.category }}</td>
+                            <td>{{ document.uploadedBy }}</td>
+                            <td>{{ document.fileSize ? (document.fileSize / 1024).toFixed(1) + ' KB' : '-' }}</td>
+                            <td>{{ displayDate(document.uploadedAt) }}</td>
+                            <td class="document-actions">
+                              <button type="button" class="document-action view" (click)="viewSavedDocument(document.id)">View</button>
+                              <button type="button" class="document-action download" (click)="downloadSavedItem('documents', document.id)">Download</button>
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
                   </div>
                 } @else {
                   <p class="table-message">No documents uploaded.</p>
@@ -455,6 +527,7 @@
           </div>
         }
       </section>
+      </div>
     }
 
     @if (showComplaintPopup && selectedComplaint) {
