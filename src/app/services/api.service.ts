@@ -20,6 +20,17 @@ export class ApiService {
     return this.http.get<T>(this.resolveUrl(path), this.getOptions(options));
   }
 
+  getBlob(path: string): Observable<Blob> {
+    const headers = this.buildHeaders(
+      new HttpHeaders({ Accept: 'application/octet-stream' })
+    );
+    return this.http.get(this.resolveUrl(path), {
+      headers,
+      responseType: 'blob',
+      withCredentials: false
+    });
+  }
+
   post<T>(path: string, body: unknown = null, options?: ApiRequestOptions): Observable<T> {
     return this.http.post<T>(this.resolveUrl(path), body, this.getOptions(options));
   }

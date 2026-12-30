@@ -148,31 +148,177 @@
         </div>
 
         @if (activeServiceTab === 'documents') {
-          <div class="service-content">
-            <div class="upload-card">
-              <h3>Upload document</h3>
-              <label>Category
-                <select [(ngModel)]="documentCategory" name="documentCategory">
-                  <option value="IDENTITY_PROOF">Identity proof</option>
-                  <option value="ADDRESS_PROOF">Address proof</option>
-                  <option value="PHOTO_EVIDENCE">Photo evidence</option>
-                  <option value="OFFICIAL_APPLICATION">Official application</option>
-                  <option value="ESCALATION_REPORT">Escalation report</option>
-                  <option value="SUPPORTING_RECORD">Supporting record</option>
-                </select>
-              </label>
-              <input type="file" (change)="onDocumentFileChange($event)">
-              <button type="button" class="primary-button" (click)="uploadDocument()">Upload</button>
-            </div>
-            <div class="list-card">
-              <h3>Saved documents</h3>
-              @for (document of documents; track document.id) {
-                <div class="list-item">
-                  <div><strong>{{ document.fileName }}</strong><span>{{ document.category }} - {{ document.uploadedBy }}</span></div>
-                  <button type="button" class="delete-button" (click)="deleteDocument(document)">Delete</button>
+          <div class="storage-workspace p-3">
+            <div class="storage-generator-grid row g-3">
+              <div class="upload-card storage-card col-lg-4">
+                <h3>Upload document</h3>
+                <label>Category
+                  <select [(ngModel)]="documentCategory" name="documentCategory">
+                    <option value="IDENTITY_PROOF">Identity proof</option>
+                    <option value="ADDRESS_PROOF">Address proof</option>
+                    <option value="PHOTO_EVIDENCE">Photo evidence</option>
+                    <option value="OFFICIAL_APPLICATION">Official application</option>
+                    <option value="ESCALATION_REPORT">Escalation report</option>
+                    <option value="SUPPORTING_RECORD">Supporting record</option>
+                  </select>
+                </label>
+                <div class="document-file-picker">
+                  <input
+                    #documentFileInput
+                    id="documentFile"
+                    type="file"
+                    (change)="onDocumentFileChange($event)"
+                    aria-label="Choose document file">
+                  <label for="documentFile">Choose File</label>
+                  <span>{{ documentFile?.name || 'No file chosen' }}</span>
                 </div>
-              } @empty {
-                <p class="table-message">No documents uploaded.</p>
+                <button type="button" class="primary-button" [disabled]="documentUploading" (click)="uploadDocument(); documentFileInput.value = ''">
+                  {{ documentUploading ? 'Uploading...' : 'Upload document' }}
+                </button>
+              </div>
+
+              <div class="upload-card storage-card col-lg-4">
+                <h3>Generate application</h3>
+                <label>Subject
+                  <input [(ngModel)]="applicationForm.subject" name="applicationSubject">
+                </label>
+                <label>Body
+                  <textarea [(ngModel)]="applicationForm.body" name="applicationBody"></textarea>
+                </label>
+                <label>Applicant name
+                  <input [(ngModel)]="applicationForm.applicantName" name="applicationApplicant">
+                </label>
+                <label>Authority
+                  <select [(ngModel)]="applicationForm.authorityName" name="applicationAuthority">
+                    <option value="Gram Pradhan">Gram Pradhan</option>
+                    <option value="SHO">SHO</option>
+                    <option value="ASP">ASP</option>
+                    <option value="DSP/CO">DSP/CO</option>
+                    <option value="Jansunwai">Jansunwai</option>
+                  </select>
+                </label>
+                <label>District
+                  <input [(ngModel)]="applicationForm.district" name="applicationDistrict" [placeholder]="selectedComplaint.district">
+                </label>
+                <div class="storage-inline-fields">
+                  <label>Language
+                    <select [(ngModel)]="applicationForm.language" name="applicationLanguage">
+                      <option value="EN">English</option>
+                      <option value="HI">Hindi</option>
+                    </select>
+                  </label>
+                  <label>Format
+                    <select [(ngModel)]="applicationForm.format" name="applicationFormat">
+                      <option value="PDF">PDF</option>
+                      <option value="DOCX">Word</option>
+                      <option value="HTML">HTML</option>
+                    </select>
+                  </label>
+                </div>
+                <button type="button" class="primary-button" [disabled]="applicationGenerating" (click)="generateApplication()">
+                  {{ applicationGenerating ? 'Generating...' : 'Generate application' }}
+                </button>
+              </div>
+
+              <div class="upload-card storage-card col-lg-4">
+                <h3>Generate report</h3>
+                <label>Report title
+                  <input [(ngModel)]="reportForm.reportTitle" name="reportTitle">
+                </label>
+                <label>Department
+                  <input [(ngModel)]="reportForm.departmentName" name="reportDepartment" [placeholder]="selectedComplaint.categoryName || 'General Administration'">
+                </label>
+                <label>District
+                  <input [(ngModel)]="reportForm.district" name="reportDistrict" [placeholder]="selectedComplaint.district">
+                </label>
+                <label>Summary
+                  <textarea [(ngModel)]="reportForm.summaryNotes" name="reportSummary"></textarea>
+                </label>
+                <label>Format
+                  <select [(ngModel)]="reportForm.format" name="reportFormat">
+                    <option value="PDF">PDF</option>
+                    <option value="DOCX">Word</option>
+                    <option value="HTML">HTML</option>
+                  </select>
+                </label>
+                <button type="button" class="primary-button" [disabled]="reportGenerating" (click)="generateReport()">
+                  {{ reportGenerating ? 'Generating...' : 'Generate report' }}
+                </button>
+              </div>
+            </div>
+
+            <div class="list-card storage-list">
+              <div class="storage-list-heading d-flex align-items-center justify-content-between gap-2 mb-2">
+                <h3>Saved items</h3>
+                <select [(ngModel)]="storageType" name="storageType" aria-label="Saved item type">
+                  <option value="DOCUMENTS">Documents ({{ documents.length }})</option>
+                  <option value="APPLICATIONS">Applications ({{ applications.length }})</option>
+                  <option value="REPORTS">Reports ({{ reports.length }})</option>
+                </select>
+              </div>
+
+              @if (storageType === 'DOCUMENTS') {
+                @if (documentsLoading) {
+                  <p class="table-message">Loading documents...</p>
+                } @else if (documents.length) {
+                  <div class="saved-items-list">
+                    @for (document of documents; track document.id) {
+                      <article class="saved-item-preview" [class.selected-saved-item]="selectedDocumentId === document.id">
+                        <button type="button" class="saved-item-main" (click)="selectedDocumentId = document.id">
+                        <strong>{{ document.fileName }}</strong>
+                        <span>{{ document.category }} - {{ document.uploadedBy }}</span>
+                        @if (document.fileSize) { <span>{{ (document.fileSize / 1024).toFixed(1) }} KB</span> }
+                        <span>{{ displayDate(document.uploadedAt) }}</span>
+                        </button>
+                        <button type="button" class="view-button" (click)="downloadSavedItem('documents', document.id)">Download</button>
+                      </article>
+                    }
+                  </div>
+                } @else {
+                  <p class="table-message">No documents uploaded.</p>
+                }
+              }
+
+              @if (storageType === 'APPLICATIONS') {
+                @if (applicationsLoading) {
+                  <p class="table-message">Loading applications...</p>
+                } @else if (applications.length) {
+                  <div class="saved-items-list">
+                    @for (application of applications; track application.id) {
+                      <article class="saved-item-preview" [class.selected-saved-item]="selectedApplicationId === application.id">
+                        <button type="button" class="saved-item-main" (click)="selectedApplicationId = application.id">
+                        <strong>{{ application.fileName }}</strong>
+                        <span>{{ application.subject }} - {{ application.authorityName }}</span>
+                        <span>{{ displayDate(application.generatedAt) }} - {{ application.format }}</span>
+                        </button>
+                        <button type="button" class="view-button" (click)="downloadSavedItem('applications', application.id)">Download</button>
+                      </article>
+                    }
+                  </div>
+                } @else {
+                  <p class="table-message">No applications generated.</p>
+                }
+              }
+
+              @if (storageType === 'REPORTS') {
+                @if (reportsLoading) {
+                  <p class="table-message">Loading reports...</p>
+                } @else if (reports.length) {
+                  <div class="saved-items-list">
+                    @for (report of reports; track report.id) {
+                      <article class="saved-item-preview" [class.selected-saved-item]="selectedReportId === report.id">
+                        <button type="button" class="saved-item-main" (click)="selectedReportId = report.id">
+                        <strong>{{ report.fileName }}</strong>
+                        <span>{{ report.reportTitle }} - {{ report.departmentName || 'General Administration' }}</span>
+                        <span>{{ displayDate(report.generatedAt) }} - {{ report.format }}</span>
+                        </button>
+                        <button type="button" class="view-button" (click)="downloadSavedItem('reports', report.id)">Download</button>
+                      </article>
+                    }
+                  </div>
+                } @else {
+                  <p class="table-message">No reports generated.</p>
+                }
               }
             </div>
           </div>

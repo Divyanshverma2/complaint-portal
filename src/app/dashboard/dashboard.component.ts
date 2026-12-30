@@ -97,6 +97,34 @@ interface NotificationResponse {
   createdAt: string;
 }
 
+interface GeneratedApplicationResponse {
+  id: number;
+  complaintId: number;
+  trackingId: string;
+  language: string;
+  subject: string;
+  applicantName: string;
+  authorityName: string;
+  district: string;
+  format: string;
+  fileName: string;
+  generatedAt: string;
+}
+
+interface GeneratedReportResponse {
+  id: number;
+  complaintId: number;
+  reportTitle: string;
+  district: string;
+  departmentName: string;
+  format: string;
+  totalComplaints: number;
+  escalatedCount: number;
+  resolvedCount: number;
+  fileName: string;
+  generatedAt: string;
+}
+
 @Component({
   selector: 'app-dashboard',
   standalone: true,
@@ -129,8 +157,41 @@ export class DashboardComponent implements OnInit {
   escalationStages: EscalationStageResponse[] = [];
   timeline: TimelineResponse[] = [];
   notifications: NotificationResponse[] = [];
+  applications: GeneratedApplicationResponse[] = [];
+  reports: GeneratedReportResponse[] = [];
+  storageType: 'DOCUMENTS' | 'APPLICATIONS' | 'REPORTS' = 'DOCUMENTS';
+  documentsLoading = false;
+  applicationsLoading = false;
+  reportsLoading = false;
+  selectedDocumentId: number | null = null;
+  selectedApplicationId: number | null = null;
+  selectedReportId: number | null = null;
+  applicationGenerating = false;
+  reportGenerating = false;
+  applicationForm = {
+    language: 'EN',
+    subject: '',
+    body: '',
+    applicantName: '',
+    applicantPhone: '',
+    authorityName: 'Gram Pradhan',
+    authorityDesignation: '',
+    district: '',
+    format: 'PDF'
+  };
+  reportForm = {
+    reportTitle: '',
+    district: '',
+    departmentName: '',
+    format: 'PDF',
+    totalComplaints: 0,
+    escalatedCount: 0,
+    resolvedCount: 0,
+    summaryNotes: ''
+  };
   documentCategory = 'SUPPORTING_RECORD';
   documentFile: File | null = null;
+  documentUploading = false;
   escalationReason = '';
   notificationRecipient = '';
   notificationSubject = '';
@@ -355,10 +416,23 @@ export class DashboardComponent implements OnInit {
 
   selectComplaint(complaint: Complaint): void {
     this.selectedComplaint = complaint;
+    this.selectedDocumentId = null;
+    this.selectedApplicationId = null;
+    this.selectedReportId = null;
+    this.applicationForm.district = complaint.district || '';
+    this.applicationForm.applicantName = complaint.complainantName || '';
+    this.applicationForm.applicantPhone = complaint.complainantPhone || '';
+    this.applicationForm.subject = complaint.subject || '';
+    this.applicationForm.body = complaint.description || '';
+    this.reportForm.district = complaint.district || '';
+    this.reportForm.departmentName = complaint.categoryName || '';
+    this.reportForm.reportTitle = `Complaint report - ${complaint.trackingId}`;
     this.notificationRecipient = complaint.complainantEmail || complaint.complainantPhone || '';
     this.notificationSubject = `Complaint update - ${complaint.trackingId}`;
     this.notificationMessage = `Your complaint ${complaint.trackingId} is currently ${this.displayStatus(complaint.status)}.`;
     this.loadDocuments();
+    this.loadApplications();
+    this.loadReports();
     this.loadEscalation();
     this.loadTimeline();
     this.loadNotifications();
@@ -375,10 +449,26 @@ export class DashboardComponent implements OnInit {
 
   loadDocuments(): void {
     if (!this.selectedComplaint) return;
+    const complaintId = this.selectedComplaint.id;
+    this.documentsLoading = true;
     this.api.get<ApiEnvelope<DocumentResponse[]>>(
-      `api/v1/documents/complaint/${this.selectedComplaint.id}`
+      `api/v1/documents/complaint/${complaintId}`
     ).subscribe({
-      next: response => this.documents = response.data || []
+      next: response => {
+        if (this.selectedComplaint?.id === complaintId) {
+          this.documents = response.data || [];
+          this.documentsLoading = false;
+          if (!this.documents.some(document => document.id === this.selectedDocumentId)) {
+            this.selectedDocumentId = this.documents[0]?.id ?? null;
+          }
+        }
+      },
+      error: () => {
+        if (this.selectedComplaint?.id === complaintId) this.documentsLoading = false;
+        if (!this.documents.length) {
+          this.errorMessage = 'Could not load saved documents.';
+        }
+      }
     });
   }
 
@@ -392,6 +482,9 @@ export class DashboardComponent implements OnInit {
       this.errorMessage = 'Select a complaint and document file first.';
       return;
     }
+    this.errorMessage = '';
+    this.successMessage = '';
+    this.documentUploading = true;
     const form = new FormData();
     form.append('request', new Blob([JSON.stringify({
       complaintId: this.selectedComplaint.id,
@@ -403,12 +496,184 @@ export class DashboardComponent implements OnInit {
 
     this.api.post<ApiEnvelope<DocumentResponse>>('api/v1/documents/upload', form).subscribe({
       next: response => {
-        this.successMessage = response.message;
+        const uploaded = response.data;
+        if (uploaded) {
+          this.documents = [
+            uploaded,
+            ...this.documents.filter(document => document.id !== uploaded.id)
+          ];
+          this.successMessage = `${uploaded.fileName} uploaded and saved.`;
+        } else {
+          this.successMessage = response.message || 'Document uploaded and saved.';
+        }
         this.documentFile = null;
+        this.documentUploading = false;
         this.loadDocuments();
       },
-      error: () => this.errorMessage = 'Could not upload the document.'
+      error: () => {
+        this.documentUploading = false;
+        this.errorMessage = 'Could not upload the document.';
+      }
     });
+  }
+
+  loadApplications(): void {
+    if (!this.selectedComplaint) return;
+    const complaintId = this.selectedComplaint.id;
+    this.applicationsLoading = true;
+    this.api.get<ApiEnvelope<GeneratedApplicationResponse[]>>(
+      `api/v1/applications/complaint/${complaintId}`
+    ).subscribe({
+      next: response => {
+        if (this.selectedComplaint?.id === complaintId) {
+          this.applications = response.data || [];
+          this.applicationsLoading = false;
+          if (!this.applications.some(application => application.id === this.selectedApplicationId)) {
+            this.selectedApplicationId = this.applications[0]?.id ?? null;
+          }
+        }
+      },
+      error: () => {
+        if (this.selectedComplaint?.id === complaintId) {
+          this.applicationsLoading = false;
+          this.applications = [];
+        }
+      }
+    });
+  }
+
+  loadReports(): void {
+    if (!this.selectedComplaint) return;
+    const complaintId = this.selectedComplaint.id;
+    this.reportsLoading = true;
+    this.api.get<ApiEnvelope<GeneratedReportResponse[]>>(
+      `api/v1/reports/complaint/${complaintId}`
+    ).subscribe({
+      next: response => {
+        if (this.selectedComplaint?.id === complaintId) {
+          this.reports = response.data || [];
+          this.reportsLoading = false;
+          if (!this.reports.some(report => report.id === this.selectedReportId)) {
+            this.selectedReportId = this.reports[0]?.id ?? null;
+          }
+        }
+      },
+      error: () => {
+        if (this.selectedComplaint?.id === complaintId) {
+          this.reportsLoading = false;
+          this.reports = [];
+        }
+      }
+    });
+  }
+
+  generateApplication(): void {
+    if (!this.selectedComplaint) return;
+    const form = {
+      ...this.applicationForm,
+      complaintId: this.selectedComplaint.id,
+      trackingId: this.selectedComplaint.trackingId,
+      subject: this.applicationForm.subject.trim(),
+      body: this.applicationForm.body.trim(),
+      applicantName: this.applicationForm.applicantName.trim(),
+      district: this.applicationForm.district.trim()
+    };
+    if (!form.subject || !form.body || !form.applicantName || !form.district) {
+      this.errorMessage = 'Subject, body, applicant name and district are required.';
+      return;
+    }
+
+    this.errorMessage = '';
+    this.successMessage = '';
+    this.applicationGenerating = true;
+    this.api.post<ApiEnvelope<GeneratedApplicationResponse>>('api/v1/applications/generate', form).subscribe({
+      next: response => {
+        this.applicationGenerating = false;
+        this.successMessage = response.message || 'Application generated and saved.';
+        this.loadApplications();
+        this.storageType = 'APPLICATIONS';
+      },
+      error: () => {
+        this.applicationGenerating = false;
+        this.errorMessage = 'Could not generate the application.';
+      }
+    });
+  }
+
+  generateReport(): void {
+    if (!this.selectedComplaint) return;
+    const reportTitle = this.reportForm.reportTitle.trim();
+    if (!reportTitle) {
+      this.errorMessage = 'Report title is required.';
+      return;
+    }
+
+    this.errorMessage = '';
+    this.successMessage = '';
+    this.reportGenerating = true;
+    this.api.post<ApiEnvelope<GeneratedReportResponse>>('api/v1/reports/generate', {
+      complaintId: this.selectedComplaint.id,
+      reportTitle,
+      district: this.reportForm.district.trim() || this.selectedComplaint.district,
+      departmentName: this.reportForm.departmentName.trim() || this.selectedComplaint.categoryName || 'General Administration',
+      format: this.reportForm.format,
+      totalComplaints: this.complaints.length,
+      escalatedCount: this.complaints.filter(complaint => complaint.status === 'ESCALATED').length,
+      resolvedCount: this.complaints.filter(complaint => complaint.status === 'RESOLVED' || complaint.status === 'CLOSED').length,
+      summaryNotes: this.reportForm.summaryNotes.trim()
+    }).subscribe({
+      next: response => {
+        this.reportGenerating = false;
+        this.successMessage = response.message || 'Report generated and saved.';
+        this.loadReports();
+        this.storageType = 'REPORTS';
+      },
+      error: () => {
+        this.reportGenerating = false;
+        this.errorMessage = 'Could not generate the report.';
+      }
+    });
+  }
+
+  downloadSavedItem(type: 'documents' | 'applications' | 'reports', id: number): void {
+    const fileName = type === 'documents'
+      ? this.documents.find(item => item.id === id)?.fileName
+      : type === 'applications'
+        ? this.applications.find(item => item.id === id)?.fileName
+        : this.reports.find(item => item.id === id)?.fileName;
+
+    this.api.getBlob(`api/v1/${type}/${id}/download`).subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName || `${type.slice(0, -1)}-${id}`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      },
+      error: error => {
+        if (error?.status === 401) {
+          this.errorMessage = 'Your session expired. Please sign in again.';
+          this.signOut();
+        } else {
+          this.errorMessage = 'Could not download the saved file.';
+        }
+      }
+    });
+  }
+
+  getSelectedDocument(): DocumentResponse | undefined {
+    return this.documents.find(document => document.id === this.selectedDocumentId);
+  }
+
+  getSelectedApplication(): GeneratedApplicationResponse | undefined {
+    return this.applications.find(application => application.id === this.selectedApplicationId);
+  }
+
+  getSelectedReport(): GeneratedReportResponse | undefined {
+    return this.reports.find(report => report.id === this.selectedReportId);
   }
 
   deleteDocument(document: DocumentResponse): void {
